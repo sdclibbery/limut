@@ -1,7 +1,6 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
-sidechain Naming
 Want to be able to read level from end of chain too
 Reverb ducked against dry signal; Make generic dry ducker if possible??
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat

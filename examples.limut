@@ -6286,3 +6286,10 @@ section drop {
 // s saw, oct=2, lpf=[2000:!300ms,0]e@s, lpf.q=15
 
 
+set bpm=140
+set main fx=stanh
+pk bd909 5..... crop 16
+a psybass, fx=duckp{pk.pre}
+r readout, fore=pk.level, add=a.level
+
+
