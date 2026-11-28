@@ -7,6 +7,7 @@ define(function(require) {
   let {evalParamFrame,evalFunctionWithModifiers} = require('player/eval-param')
   let {addVarFunction,remove} = require('predefined-vars')
   let playerPre = require('play/player-pre')
+  let playerMeter = require('play/player-meter')
   let {isShaderNode,swizzleShaderNode} = require('draw/visualsynth/shader-node')
 
   // `x.foo{2}` with foo a var function is a call, not a map key lookup, so its result is the answer
@@ -96,6 +97,12 @@ define(function(require) {
         let result = (e,b,er) => playerPre.getConsumerTap(id, (e && e._destructor) || (event && event._destructor))
         result._chordPlaceholder = true // Prevent chord expansion building audio nodes
         return result
+      }
+      if (key === 'level' && !(player && player._input !== undefined)) { // Measured audio level; a bus answers from its own params instead
+        let id = ml.toLowerCase()
+        let level = () => playerMeter.playerLevel(id)
+        level.interval = 'frame'
+        return evalRecurse(level, event,b)
       }
       if (player) { // lookup a param on another player's events
         let originalB = evalRecurse((e,originalB) => originalB, event,b)

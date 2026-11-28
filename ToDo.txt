@@ -1,7 +1,8 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
-Want to add an audio node that creates a global var with a value that tracks the audio at that point. Can use for ducking etc
+sidechain Naming
+Want to be able to read level from end of chain too
 Reverb ducked against dry signal; Make generic dry ducker if possible??
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
  Or generic []{by:512} or something? now replaces with current time in source?
@@ -32,8 +33,6 @@ grain should have offset param, would allow more interesting effects; granular d
 Multiband effect that does spectral side chain ducking
  Eg I have a lead that sometimes can't be heard over an arp. I want to duck the arp spectrally based on the lead
 !dbd is weak?
-? duckp player .pre based sidechain duck using envelope follower
-Envelope follower duck
 ? Chebyshev shaper
 ?Granular synth?
 ?pattern operators are expression operators, default pattern is parsed as an expression
@@ -111,8 +110,6 @@ WebAudio node graphs as first class values
 ? dubdelay{control,delayTime:3/4}
  ??? trigger{control,time:1} to drive it; eg dubdelay{trigger{gp.rt}}
 MediaStreamAudioSourceNode node source function
-Note: Can filter an audio signal down into a control signal that can be used for ducking like this:
- shaper{{x}->abs{x}}>>lpf{10} - This is an envelope follower basically
 midi controller support
  ?What happens if: midi{[1,2]t4} ??
   Is it worth worrying about? Error at least? Or just support it?
@@ -136,7 +133,6 @@ More audionode functions
  ChannelSplitterNode/ChannelMergerNode
   ?Suggest a single node function that splits to l/r and provides a chain param for each, then merges??
   ?But what if you wanted to ping pong? https://stackoverflow.com/a/20686936
- ? analyser node with output that can be read from limut somehow
  Basic node functions for all AudioNode types: check all are done
 Create a helper lib with useful functions (think about namespacing)
   filters: lpf, hpf, bpf, notch, apf, psf, lowshelf, highshelf, peaking
@@ -152,7 +148,6 @@ Create a helper lib with useful functions (think about namespacing)
  p perc ...-, amp=1/64
  ??Is this also firefox only??
 !!! amp=1-pk.playing causes clickyness even when there is no pk
- !Need a better way to do sidechain/ducking
 ! Minimise use of audio per frame update where it's not required
  ! `this.` is still causing a problem. Is there a way to decide whether it really needs to be per frame?
   This is a big problem for presets like ambi, where tons of things are derived params
@@ -176,11 +171,6 @@ Would be nice to have a unison param with stereo spread for many base synths?
 Delay or offset sub-param for glide?
 Should be a mix subparam on echo?
 Mix param for all filters, want to  s saw .75 crop 6 + 68, lpf={100,mix:1-envelope{d:500}}
-Players can have an analyser
-  Created on access
-  All events connect to it (and disconnect)
-  Use for player pulse
-  What about buses that already have an anlyser?
   ??Use for external synth to detect and warn if mono
 House lib
  Prodigy patches: https://www.youtube.com/watch?v=KwL2S5LRzFM&t=1272s
@@ -229,7 +219,6 @@ Legato Eg on a 303, When 2 notes slide they are legato, and the amp and filter e
 !Add=slider still only grabs one value per beat for audio synths (works for visual)
 !Calculating pulse from analyser should involve a perceptual loudness curve
 !Why does convolver reverb cause stereo bias?
-Other audio player pulse should come from an actual FFT same as bus (only create on first read though)
 !Pan should be equal power when panned?
 Impulse destructor should be snappier? It probably waits too long to clean up
  ?Same for play???

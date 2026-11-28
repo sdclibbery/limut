@@ -13,8 +13,8 @@ define(function (require) {
   // 1. The node-side shim (below): start()/stop() and the voice count.
   // 2. The processor-side guard at the top of process(). It lives inside each processor's source
   //    template literal, which runs in the worklet scope and is read verbatim by the Node test
-  //    harness (worklet-dsp skill), so it cannot be interpolated from here. It is repeated in the
-  //    three sources and must read:
+  //    harness (worklet-dsp skill), so it cannot be interpolated from here. It is repeated in each
+  //    source (the three oscillators and peakfollower) and must read:
   //
   //      if (parameters.stop[0] > 0.5) { this.port.postMessage('terminated'); return false }
   //      if (!this.started) { ...latch on the LAST start sample, else budget/terminate... }

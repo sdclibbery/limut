@@ -1,6 +1,7 @@
 'use strict'
 define(function(require) {
-  let {addNodeFunction,combineParams} = require('play/nodes/node-var')
+  let {addNodeFunction,combineParams,positionalParamKey} = require('play/nodes/node-var')
+  let createPeakFollower = require('play/peakfollower-source')
   let system = require('play/system');
   let {evalMainParamEvent,evalMainParamFrame} = require('play/eval-audio-params')
   let {evalParamFrame,evalParamEvent} = require('player/eval-param')
@@ -49,6 +50,19 @@ define(function(require) {
     return node
   }
   addNodeFunction('shaper', shaper)
+
+  let peakfollower = (args,e,b) => {
+    if (!window.AudioWorkletNode) { return }
+    let node = createPeakFollower()
+    if (e && e._destructor) { e._destructor.stop(node) } else { node.stop() } // First: an unstopped worklet renders forever
+    let params = combineParams(args, e)
+    let toSeconds = t => Math.max(t, 0) * metronome.beatDuration()
+    evalMainParamFrame(node.parameters.get('attack'), params, positionalParamKey(args, 'attack'), 1/100, 'b', toSeconds)
+    evalMainParamFrame(node.parameters.get('release'), params, 'release', 1/4, 'b', toSeconds)
+    node.start()
+    return node
+  }
+  addNodeFunction('peakfollower', peakfollower)
 
   let delay = (args,e,b) => {
     // maxDelayTime is fixed when the DelayNode is built (a Web Audio constraint), so max is sampled

@@ -16,6 +16,7 @@ define((require) => {
   let {echo} = require('play/effects/echo')
   let {createPlayerFxChain,getPlayerFxChainKey} = require('play/player-fx')
   let playerPre = require('play/player-pre')
+  let {createMeter,levelFromPeak,levelTopDb} = require('play/player-meter')
 
   let effectChain = (params, node) => {
     node = effects(params, node)
@@ -143,27 +144,19 @@ define((require) => {
         bus._perFrame.forEach(pf => pf(state))
         return true
       })
-      // Pulse
-      let pulseData
-      params.pulse = () => {
-        if (!bus.analyser) { // Create the analyser first time the data is asked for
-          bus.analyser = system.audio.createAnalyser()
-          bus.output.connect(bus.analyser)
-          bus.analyser.fftSize = 32
-          bus.analyser.smoothingTimeConstant = 1
-          bus.destructor.disconnect(bus.analyser)
-          pulseData = new Float32Array(bus.analyser.fftSize)
+      // Measured level
+      let meter
+      let peak = () => {
+        if (!meter) { // Created the first time the level is asked for
+          meter = createMeter(bus.output)
+          bus.destructor.disconnect(meter)
         }
-        bus.analyser.getFloatTimeDomainData(pulseData)
-        let peakInstantaneousPower = 0
-        for (let i = 0; i < bus.analyser.fftSize; i++) {
-          const power = pulseData[i] ** 2
-          peakInstantaneousPower = Math.max(power, peakInstantaneousPower)
-        }
-        let peakInstantaneousPowerDecibels = 10 * Math.log10(peakInstantaneousPower)
-        let pulse = 1 + peakInstantaneousPowerDecibels / 30
-        return Math.min(Math.max(pulse, 0), 1)
+        return meter.read()
       }
+      params.pulse = () => levelFromPeak(peak())
+      params.pulse.interval = 'frame'
+      params.level = () => levelFromPeak(peak(), levelTopDb)
+      params.level.interval = 'frame'
     }
     // Destroy
     bus.destroy = () => {
