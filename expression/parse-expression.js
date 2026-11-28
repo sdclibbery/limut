@@ -914,8 +914,9 @@ define(function(require) {
   e = { idx:0, count:1, countToTime:b=>b, dur:1 }
   assert(0, evalParamFrame(p,e,0))
   assert(0, evalParamFrame(p,e,1))
-  assert(0, evalParamFrame(p,e,2))
-  assert(0, evalParamFrame(p,e,3))
+  assert(0.5, evalParamFrame(p,e,1.5))
+  assert(1, evalParamFrame(p,e,2))
+  assert(1, evalParamFrame(p,e,3))
 
   p = parseExpression("[0:1]e1/2")
   e = { idx:0, count:7, countToTime:b=>b, dur:1 }

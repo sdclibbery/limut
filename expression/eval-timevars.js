@@ -48,7 +48,7 @@ define(function(require) {
   }
 
   let eventTimeVar = (vs, is, ss, ds, addSegmentData) => {
-    if (vs.length === 0) { return piecewise([], [], [], 0, {}) }
+    if (vs.length === 0) { vs = [0,1]; is = [undefined,undefined]; ss = [undefined,undefined] }
     if (vs.length === 1) { return piecewise(vs, [step], [1], ()=>0, {}) }
     let haveAnySs = ss.reduce((a, s) => a||(s!==undefined), false)
     if (ds === undefined && !haveAnySs) { // If no durations set, space out evenly through the event
@@ -102,6 +102,13 @@ define(function(require) {
     assert(2, val(evalParamFrame(eventTimeVar([1,2,3],u3,u3,undefined,true),ev(0,1), 0.5)))
     assert(2.5, val(evalParamFrame(eventTimeVar([1,2,3],u3,u3,undefined,true),ev(0,1), 0.75)))
     assert(3, evalParamFrame(eventTimeVar([1,2,3],u3,u3,undefined,true),ev(0,1), 1))
+
+    assert(0, evalParamFrame(eventTimeVar([],[],[],undefined,false),ev(0,2), 0))
+    assert(0.5, evalParamFrame(eventTimeVar([],[],[],undefined,false),ev(0,2), 1))
+    assert(1, evalParamFrame(eventTimeVar([],[],[],undefined,false),ev(0,2), 2))
+    assert(0.5, val(evalParamFrame(eventTimeVar([],[],[],undefined,true),ev(0,2), 1)))
+    assert(1, evalParamFrame(eventTimeVar([],[],[],undefined,true),ev(0,2), 2))
+    assert(0.5, evalParamFrame(eventTimeVar([],[],[],4,false),ev(0,8), 2))
 
     // Section-relative timevars (x suffix): index from sections.runStartBeat, not beat 0
     let savedStart = sections.runStartBeat
