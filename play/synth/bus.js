@@ -16,7 +16,7 @@ define((require) => {
   let {echo} = require('play/effects/echo')
   let {createPlayerFxChain,getPlayerFxChainKey} = require('play/player-fx')
   let playerPre = require('play/player-pre')
-  let {createMeter,levelFromPeak,levelTopDb} = require('play/player-meter')
+  let {createMeter,levelFromPeak,postTap} = require('play/player-meter')
 
   let effectChain = (params, node) => {
     node = effects(params, node)
@@ -63,6 +63,7 @@ define((require) => {
         connectToFxChain(params, bus)
       } else {
         system.mix(bus.output)
+        bus.output.connect(postTap(bus.id))
       }
       return
     }
@@ -79,6 +80,7 @@ define((require) => {
       if (outPlayer._input !== undefined)  {
         bus.output.connect(outPlayer._input)
       }  
+      bus.output.connect(postTap(bus.id))
     }
   }
 
@@ -126,8 +128,8 @@ define((require) => {
       bus.crossfade = system.audio.createGain() // Crossfade from old version of bus to new
       input.connect(bus.crossfade)
       bus.destructor.disconnect(bus.crossfade)
-      let pre = playerPre.get(bus.id) // Tap the bus's pre-effects input for `id.pre` consumers (idempotent: Web Audio dedups the repeated connect)
-      if (pre) { input.connect(pre) }
+      let pre = playerPre.getOrCreate(bus.id) // Eager so a later id.pre or id.prelevel still hears the bus; unrendered until something reads it (Web Audio dedups the repeated connect)
+      input.connect(pre)
       if (bus.oldBus) {
         if (bus.oldBus.destroy) { bus.oldBus.destroy() } // Fade out old bus and destroy
         delete bus.oldBus
@@ -155,8 +157,6 @@ define((require) => {
       }
       params.pulse = () => levelFromPeak(peak())
       params.pulse.interval = 'frame'
-      params.level = () => levelFromPeak(peak(), levelTopDb)
-      params.level.interval = 'frame'
     }
     // Destroy
     bus.destroy = () => {

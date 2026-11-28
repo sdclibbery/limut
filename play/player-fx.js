@@ -9,6 +9,7 @@ define((require) => {
   let consoleOut = require('console')
   let {connect,isConnectable} = require('play/nodes/connect');
   let vars = require('vars')
+  let playerMeter = require('play/player-meter')
 
   let fadeIn = (node, fadeTime) => {
     node.gain.value = 0
@@ -140,6 +141,7 @@ define((require) => {
     // Output
     fx.fadeOutGain = system.audio.createGain()
     connect(fx.chain, fx.fadeOutGain, fx.destructor)
+    fx.fadeOutGain.connect(playerMeter.postTap(params._player.id))
     if (connectToAudioDest) {
       system.mix(fx.fadeOutGain)
     } else {

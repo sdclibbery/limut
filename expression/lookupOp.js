@@ -98,9 +98,18 @@ define(function(require) {
         result._chordPlaceholder = true // Prevent chord expansion building audio nodes
         return result
       }
-      if (key === 'level' && !(player && player._input !== undefined)) { // Measured audio level; a bus answers from its own params instead
+      if (key === 'level' || key === 'prelevel') { // Measured audio level. Only an fx chain or a bus has a post-fx point of its own
         let id = ml.toLowerCase()
-        let level = () => playerMeter.playerLevel(id)
+        let post = false
+        if (key === 'level' && player) {
+          if (player._input !== undefined) { post = true }
+          else { // Not player._fx: it outlives removing fx=. Held through rests, when there are no events
+            let es = player.events
+            if (es && es.length) { player._levelPost = es[es.length-1].fx !== undefined }
+            post = !!player._levelPost
+          }
+        }
+        let level = () => playerMeter.playerLevel(id, post)
         level.interval = 'frame'
         return evalRecurse(level, event,b)
       }

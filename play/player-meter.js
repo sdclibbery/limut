@@ -44,12 +44,23 @@ define(function (require) {
     return { read, disconnect }
   }
 
-  // Session lifetime, like play/player-pre: survives redefinition and forward references.
-  let meters = {}
-  let playerLevel = (id) => {
+  // Session-lifetime post-fx tap per player id, fed by every fx chain output (and a bus's output
+  // when it has no fx), so a crossfading old and new chain both count. With no meter on it the
+  // tap has no outputs, so it is never rendered.
+  let postTaps = {}
+  let postTap = (id) => {
     id = id.toLowerCase()
-    if (!meters[id]) { meters[id] = createMeter(playerPre.getOrCreate(id)) }
-    return levelFromPeak(meters[id].read(), levelTopDb)
+    if (!postTaps[id]) { postTaps[id] = system.audio.createGain() }
+    return postTaps[id]
+  }
+
+  // Session lifetime, like play/player-pre: survives redefinition and forward references.
+  let meters = { pre:{}, post:{} }
+  let playerLevel = (id, post) => {
+    id = id.toLowerCase()
+    let ms = post ? meters.post : meters.pre
+    if (!ms[id]) { ms[id] = createMeter(post ? postTap(id) : playerPre.getOrCreate(id)) }
+    return levelFromPeak(ms[id].read(), levelTopDb)
   }
 
   // TESTS //
@@ -80,5 +91,5 @@ define(function (require) {
     console.log('player-meter tests complete')
   }
 
-  return { createMeter, playerLevel, levelFromPeak, levelTopDb }
+  return { createMeter, playerLevel, postTap, levelFromPeak, levelTopDb }
 })
