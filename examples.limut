@@ -6288,7 +6288,7 @@ section drop {
 
 set bpm=140
 pk bd909 5..... crop 16
-a psybass, fx=duckp{pk.pre}
+a psybass, fx=ducka{pk.pre}
 r readout, fore={r:a.level,g:0,b:pk.level}
 
 

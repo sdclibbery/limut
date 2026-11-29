@@ -106,10 +106,10 @@ set duck = {depth:1, length:0.5, period:1, attack:0.1} -> [
 // The default boost of pi/2 restores a sine's peak (the rectified average is 2A/pi).
 set follower = {freq:20, boost:pi/2} -> shaper{ {x} -> abs{x} } >> bwlpf4{freq} >> gain{boost}
 
-// Duck this chain when key (a .pre tap) is loud. At sens:1 a sample kick ducks fully. The shapers
+// Duck this chain when the audio key is loud. At sens:1 a sample kick ducks fully. The shapers
 // clamp at 1 (a shaper's input saturates), before and after depth, so neither a loud key nor a
 // high depth can drive the gain negative.
-set duckp = {key, depth:1, sens:1, attack:2ms, release:1/4} ->
+set ducka = {key, depth:1, sens:1, attack:2ms, release:1/4} ->
   gain{1 - (key >> peakfollower{attack, release:release} >> gain{10*sens} >> shaper{{x}->x, oversample:'none'}
     >> gain{depth} >> shaper{{x}->x, oversample:'none'})}
 
