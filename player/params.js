@@ -80,6 +80,8 @@ define(function(require) {
     return value
   }
 
+  let paramAliases = { env: 'envelope' }
+
   let parseParam = (state) => {
     eatWhitespace(state)
     if (state.str.charAt(state.idx) === ',') {
@@ -94,6 +96,7 @@ define(function(require) {
       value = parseValue(state).trim()
     }
     name = name.trim().toLowerCase()
+    name = paramAliases[name] || name
     if (name) {
       // px is the visual node chain: seed it with the incoming pixel value so a call at the head of
       // the chain has something to consume, ie px=floor{1/40}>>tex{} needs no explicit id. It goes
@@ -143,6 +146,9 @@ define(function(require) {
   assert({dur:1/2}, parseParams('dur=1/2'))
   assert({dur:1, oct:4}, parseParams('dur=1,oct=4'))
   assert({dur:1, oct:4}, parseParams(',,dur=1,,,oct=4,,'))
+  assert({envelope:'simple'}, parseParams("env='simple'"))
+  assert({envelope:'simple'}, parseParams("Env='simple'"))
+  assert(['envelope'], Object.keys(parseParams("env=1, envelope=2")))
   assert({t:'a'}, parseParams("t='a'"))
   assert({s:'abc'}, parseParams("s='abc'"))
   assert({s:'a b  c'}, parseParams("s='a b  c'"))
