@@ -695,14 +695,13 @@ class SuperOsc extends AudioWorkletProcessor {
 }
 registerProcessor('superosc', SuperOsc);
 `
-  system.audio.audioWorklet.addModule(
-    "data:text/javascript;charset=utf-8," + encodeURIComponent(source)
-  )
+  const moduleUrl = "data:text/javascript;charset=utf-8," + encodeURIComponent(source)
+  system.audio.audioWorklet.addModule(moduleUrl)
 
   // Factory: build a superosc AudioWorkletNode that behaves like a normal
   // WebAudio OscillatorNode, exposing start(time)/stop(time) methods that
   // gate the underlying start/stop audio params.
-  return (channels = 2, audio = system.audio) => {
+  let factory = (channels = 2, audio = system.audio) => {
     // `channels` fixes the output channel count. The default follows the
     // unconnected input and is mono; the callers request 2 channels only when a
     // note actually renders a stereo unison `pan` spread, and 1 otherwise so the
@@ -717,4 +716,7 @@ registerProcessor('superosc', SuperOsc);
     }
     return node
   }
+  // For another context, eg the bench command's OfflineAudioContext
+  factory.addModule = (audio) => audio.audioWorklet.addModule(moduleUrl)
+  return factory
 })

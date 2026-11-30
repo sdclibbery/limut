@@ -411,6 +411,7 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
   <p><code>list</code> List all player base types, including presets, grouped by player base type and the include file that defined the preset</p>
   <p><code>list 909</code> List player types and presets whose name or group contains the given text, plus matching sample folders and sample files (eg <code>list h909</code>, <code>list drums</code>, <code>list saw</code>). A matching folder lists all its files; use a file as eg <code>wavetable='sample/wt64/MS2K.WAV'</code></p>
   <p><code>man fog</code> Show the reference docs for a name: a player type, param, function or library function. eg <code>man lpf</code></p>
+  <p><code>bench</code> Measure how many <code>superosc</code> notes (each unison 16) this machine can render in real time, for comparing machines and browsers. Silent, takes about half a minute; <code>bench 7</code> for unison 7. Stop playback first, as anything else running slows it. Renders offline, so the live limit is a little lower.</p>
 </div>
 <h4 onclick="toggleAccordion('accordion-collaboration')" class="accordion"> Collaboration</h4>
 <div id="accordion-collaboration" class="closed">

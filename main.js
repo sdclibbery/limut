@@ -28,6 +28,7 @@ define(function(require) {
   let sectionButtons = require('section/section-buttons')
   let consoleOut = require('console')
   require('man')
+  require('play/bench')
   let collaboration = require('collaboration')
   let keyboard = require('player/keyboard')
   let editor = require('editor-codemirror')
