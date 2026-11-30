@@ -2,6 +2,7 @@
 =================================================================================================================================
 =================================================================================================================================
 Reverb ducked against dry signal; Make generic dry ducker if possible??  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
+More variety and realism of reverb responses?
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
  Or generic []{by:512} or something? now replaces with current time in source?
 ?arc perf: Still have on beat problem with short dur; Undo the chord thing, and look at better ways of triggering the synth instead

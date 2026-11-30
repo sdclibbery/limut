@@ -57,8 +57,8 @@ define(function(require) {
     if (e && e._destructor) { e._destructor.stop(node) } else { node.stop() } // First: an unstopped worklet renders forever
     let params = combineParams(args, e)
     let toSeconds = t => Math.max(t, 0) * metronome.beatDuration()
-    evalMainParamFrame(node.parameters.get('attack'), params, positionalParamKey(args, 'attack'), 1/100, 'b', toSeconds)
-    evalMainParamFrame(node.parameters.get('release'), params, 'release', 1/4, 'b', toSeconds)
+    evalMainParamFrame(node.parameters.get('attack'), params, positionalParamKey(args, 'att'), 1/100, 'b', toSeconds)
+    evalMainParamFrame(node.parameters.get('release'), params, 'rel', 1/4, 'b', toSeconds)
     node.start()
     return node
   }
@@ -104,8 +104,8 @@ define(function(require) {
     evalMainParamFrame(node.ratio, params, 'ratio', 1) // A plain ratio, not a gain
     evalMainParamFrame(node.threshold, params, 'threshold', 1/316, undefined, toDb)
     evalMainParamFrame(node.knee, params, 'knee', 100, undefined, toDb)
-    evalMainParamFrame(node.attack, params, 'attack', 0.01, 's')
-    evalMainParamFrame(node.release, params, 'release', 0.25, 's')
+    evalMainParamFrame(node.attack, params, 'att', 0.01, 's')
+    evalMainParamFrame(node.release, params, 'rel', 0.25, 's')
     return node
   }
   addNodeFunction('compress', compress) // There is a wrapper in the libs actually called 'compressor'
