@@ -1,6 +1,8 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
+?Should pattern 'on' and 'to' automatically imply 'once' as well?
+Want to be able to `123 once on every 8` for example, or maybe just `123 once on 8`
 Reverb ducked against dry signal; Make generic dry ducker if possible??  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 More variety and realism of reverb responses?
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat

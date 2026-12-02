@@ -23,7 +23,9 @@ define(function(require) {
   // The incoming value, passed through unchanged. Every px chain is seeded with it (see
   // player/params.js), so `id` is only needed by name to use the incoming value inside an
   // expression, eg px=id/2+#080 or px=dot{id,#3b1}. `id>>X` and `X` mean the same thing.
+  // For an audio player it is the audio identity instead, so fx=id*-3db works.
   let id = (args, e, b, state, evalRecurse) => {
+    if (e && e._player && e._player.visual === false) { return require('vars').all().idnode(args, e, b) }
     return implicitInputNode()
   }
   addNodeFunction('id', id)
@@ -789,6 +791,16 @@ define(function(require) {
   // replaced the value flowing through them. At the head of a chain it is exactly what id is.
   assert(pxSource('uv'), pxSource('id'))
   assert(true, pxSource('uv').includes('fragColor = v0;')) // And neither emits anything at all
+
+  // id is the audio identity when evaluated for an audio player
+  {
+    let {isConnectable} = require('play/nodes/connect')
+    let idFor = (player) => evalParamEvent(parseExpression('id*2'), {idx:0,count:0,_player:player})
+    assert(true, isConnectable(idFor({visual:false})))
+    assert(false, isShaderNode(idFor({visual:false})))
+    assert(true, isShaderNode(idFor({visual:true})))
+    assert(true, isShaderNode(idFor(undefined)))
+  }
 
   src = pxSource('mul{2}>>mul{y:uv.v}') // The coordinates, not the multiplied value
   assert(true, src.includes('vec4 v1 = v0 * vec4(2.0);'))

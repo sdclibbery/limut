@@ -140,6 +140,7 @@ define((require) => {
       player.id = playerId
       player.type = playerType
       player.baseType = playerFactory._base || playerType.toLowerCase()
+      player.visual = playerFactory._type === 'visual'
       player.keepState = {}
       return player
     }
@@ -150,6 +151,7 @@ define((require) => {
       _num: playerNumber,
       type: playerType,
       baseType: playerFactory._base || playerType.toLowerCase(),
+      visual: playerFactory._type === 'visual',
       keepState: {},
       _fx: transferFxChain,
       events: transferEvents,
