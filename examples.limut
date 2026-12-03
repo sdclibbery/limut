@@ -6265,7 +6265,7 @@ section build {
 	set (pk,h) vel=0
 	set !p* add+=[0,1]tx4
   set s pattern=`001`
-	xt cyborg 0 to sx once, fx=mix{airverb}*3, dur=6
+	xt cyborg 0 to sx, fx=mix{airverb}*3, dur=6
   a ambi (049), addc=wow, fx=mix{airverb}/2
 	set l fx>>=phaser>>mix{airverb,4/5}, addc=wow
   set h75 px>>=pal{1/4,blue*0.7,3/4}
@@ -6273,8 +6273,8 @@ section build {
 section drop {
 	pp play80s xs, vel*=-3db
   b moroder
-	xs bloom 0 on sx once, fx=mix{airverb}/3
-	xt cyborg 0 to sx once, fx=mix{airverb}*3, dur=6
+	xs bloom 0 on sx, fx=mix{airverb}/3
+	xt cyborg 0 to sx, fx=mix{airverb}*3, dur=6
 	set l fx>>=fuzz{0.45}
   set h75 px>>=pal{0,b.pulse.0*rainbow_fast*3,l.pulse.0}
   set dw fore*=tg

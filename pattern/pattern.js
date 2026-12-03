@@ -624,10 +624,25 @@ define(function(require) {
       assert([], p(9))
 
       sections.runStartBeat = 3
-      p = root('12 on sx', {})
+      p = root('12 on sx', {}) // Implies once
+      assert([{value:1,dur:1,_time:0,count:3,idx:0}], p(3))
+      assert([{value:2,dur:1,_time:0,count:4,idx:1}], p(4))
+      assert([], p(5))
+      sections.runStartBeat = 6
+      assert([{value:1,dur:1,_time:0,count:6,idx:0}], p(6))
+
+      sections.runStartBeat = 3
+      p = root('12 on sx loop 2', {})
       assert([{value:1,dur:1,_time:0,count:3,idx:0}], p(3))
       assert([{value:2,dur:1,_time:0,count:4,idx:1}], p(4))
       assert([{value:1,dur:1,_time:0,count:5,idx:0}], p(5))
+      assert([{value:2,dur:1,_time:0,count:6,idx:1}], p(6))
+      assert([], p(7))
+
+      p = root('1 loop 2 + 2 on sx', {}) // The whole pattern plays once
+      assert([{value:1,dur:1,_time:0,count:3,idx:0}], p(3))
+      assert([{value:2,dur:1,_time:0,count:4,idx:1}], p(4))
+      assert([], p(5))
 
       sections.runStartBeat = 2
       p = root('12 loop 1 on sx', {dur:1/4})
@@ -692,10 +707,17 @@ define(function(require) {
       assert([], p(8))
       assert([], p(9))
 
-      sections.runStartBeat = 0 // No loop: phase aligned so a pass ends at the end
-      assert([{value:2,dur:1,_time:0,count:7,idx:1}], root('12 to sx', {})(7))
-      assert([{value:2,dur:1,_time:0,count:0,idx:1}], root('123 to sx', {})(0))
-      assert([{value:3,dur:1,_time:0,count:7,idx:2}], root('123 to sx', {})(7))
+      p = root('12 to sx', {}) // Implies once
+      assert([], p(5))
+      assert([{value:1,dur:1,_time:0,count:6,idx:0}], p(6))
+      assert([{value:2,dur:1,_time:0,count:7,idx:1}], p(7))
+      assert([], p(8))
+
+      sections.runStartBeat = 0 // Longer than the step cap: phase aligned so a pass ends at the end
+      assert([{value:2,dur:1,_time:0,count:7,idx:1}], root('12 loop 1000 to sx', {})(7))
+      assert([{value:2,dur:1,_time:0,count:0,idx:1}], root('123 loop 1000 to sx', {})(0))
+      assert([{value:3,dur:1,_time:0,count:7,idx:2}], root('123 loop 1000 to sx', {})(7))
+      assert([], root('123 to sx', {})(0))
 
       sections.runEndBeat = savedEnd
       sections.runStartBeat = savedStart

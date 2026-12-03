@@ -114,7 +114,9 @@ define(function(require) {
     let rhs = precedenceTree(elements.slice(pivot+1))
     if (rhs === undefined) { throw `Invalid pattern: missing argument to operator ${op.keyword}` }
     if (rhs.keyword !== undefined) { throw `Invalid pattern: invalid argument ${rhs.src} to operator ${op.keyword}` }
-    return op.constructor(lhs, rhs)
+    let node = op.constructor(lhs, rhs)
+    node.operator = op.keyword
+    return node
   }
 
   let parsePattern = (state) => {
@@ -127,6 +129,9 @@ define(function(require) {
       element = parseElement(state)
     }
     let result = precedenceTree(elements)
+    if (state.anchor && result.operator !== 'loop') { // An anchored pattern plays once unless it has an explicit loop
+      result = operators.find(op => op.keyword === 'loop').constructor(result, 1)
+    }
     result.playFromStart = !!state.playFromStart
     result.anchor = state.anchor
     return result
