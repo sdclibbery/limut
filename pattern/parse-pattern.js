@@ -60,8 +60,11 @@ define(function(require) {
         let tokStart = state.idx
         while (state.idx < state.str.length && !isWhitespace(state.str[state.idx])) { state.idx++ }
         let tok = state.str.slice(tokStart, state.idx).toLowerCase()
-        if (tok !== 'sx' && tok !== 'section') { throw `Invalid pattern: unknown anchor '${tok}'` }
         if (state.anchor) { throw `Invalid pattern: only one of 'on' or 'to' allowed` }
+        if (/^[0-9.\/]+$/.test(tok)) {
+          if (!/^[0-9]+$/.test(tok) || parseInt(tok) < 1) { throw `Invalid pattern: '${anchorKw}' period must be a whole number of beats` }
+          state.period = parseInt(tok)
+        } else if (tok !== 'sx' && tok !== 'section') { throw `Invalid pattern: unknown anchor '${tok}'` }
         state.anchor = anchorKw === 'on' ? 'sectionStart' : 'sectionEnd'
         return parseElement(state) // Anchor is a whole-pattern modifier, not a tree element
       }
@@ -134,6 +137,7 @@ define(function(require) {
     }
     result.playFromStart = !!state.playFromStart
     result.anchor = state.anchor
+    result.period = state.period
     return result
   }
 
@@ -183,6 +187,15 @@ define(function(require) {
     assert('sectionEnd', parsePattern(st('01 to sx once')).anchor)
     assert('sectionEnd', parsePattern(st('01 ONCE to sx')).anchor)
     assert('sectionStart', parsePattern(st('01 on sx once')).anchor)
+    assert(undefined, parsePattern(st('01 on sx')).period)
+    assert('sectionStart', parsePattern(st('123 on 8')).anchor)
+    assert(8, parsePattern(st('123 on 8')).period)
+    assert('sectionEnd', parsePattern(st('12 to 4 loop 2')).anchor)
+    assert(4, parsePattern(st('12 to 4 loop 2')).period)
+    assertThrows("Invalid pattern: 'on' period must be a whole number of beats", () => parsePattern(st('1 on 0')))
+    assertThrows("Invalid pattern: 'on' period must be a whole number of beats", () => parsePattern(st('1 on 2.5')))
+    assertThrows("Invalid pattern: 'to' period must be a whole number of beats", () => parsePattern(st('1 to 1/2')))
+    assertThrows("Invalid pattern: only one of 'on' or 'to' allowed", () => parsePattern(st('1 on 8 to sx')))
     assertThrows('Invalid pattern: missing operator', () => parsePattern(st('01 once 2')))
 
     assert(true, parsePattern(st('now 01')).playFromStart)

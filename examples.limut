@@ -6292,3 +6292,10 @@ a psybass, fx=ducka{pk.pre}
 r readout, fore={r:a.level,g:0,b:pk.level}
 
 
+p1 ping [012] on 8, oct-=1
+p2 ping [543] to 8, oct-=1
+section foo {
+ set p* add+=7
+}, length=16
+
+

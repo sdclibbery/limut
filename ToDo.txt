@@ -1,16 +1,9 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
-?Should pattern 'on' and 'to' automatically imply 'once' as well?
-Want to be able to `123 once on every 8` for example, or maybe just `123 once on 8`
 dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
  Or generic []{by:512} or something? now replaces with current time in source?
-"on next 4 " / "on next 28 of 32 " syntax to execute a line on the next beat count
-  - but how not to repeat this if rerun? replace now/next in source with actual count?
-"every 4 " / "every 28 of 32 "
-"until next 16 set (bass,kd) amp=0" ? - but how not to repeat this if rerun?
-"by next 16 set bass amp=0" - lerps to the new value - but how not to repeat this if rerun?
 ?arc perf: Still have on beat problem with short dur; Undo the chord thing, and look at better ways of triggering the synth instead
  !very slow on any arc shader change on the pi
  Compile shaders in the background on the Pi

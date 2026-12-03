@@ -35,11 +35,21 @@ define(function(require) {
       let dur = param(result.params.dur, 1)
       let origin = 0
       let end = Infinity
+      let windowStart = sections.runStartBeat
+      if (pattern.period) {
+        windowStart += pattern.period*Math.floor((count - windowStart)/pattern.period)
+        end = windowStart + pattern.period
+      }
       if (pattern.anchor === 'sectionStart') {
-        origin = sections.runStartBeat
-        if (tc.origin !== origin) { tc = {origin:origin} }
+        origin = windowStart
+        if (tc.origin !== origin) {
+          // Started part way into a run or window: wait for the next one rather than play now
+          let skip = tc.origin === undefined && !pattern.playFromStart && count > origin
+          tc = {origin:origin, skip:skip}
+        }
+        if (tc.skip) { return [] }
       } else if (pattern.anchor === 'sectionEnd') {
-        end = sections.runEndBeat(count)
+        if (!pattern.period) { end = sections.runEndBeat(count) }
         if (end === undefined) { tc = {}; return [] }
         if (lengthInfo === undefined || lengthDur !== dur) {
           lengthDur = dur
@@ -48,7 +58,7 @@ define(function(require) {
         if (lengthInfo.finite) { origin = end - lengthInfo.total }
         else {
           let pl = lengthInfo.passLength
-          origin = end - pl*Math.ceil((end - sections.runStartBeat)/pl)
+          origin = end - pl*Math.ceil((end - windowStart)/pl)
         }
         if (tc.origin !== origin) { tc = {origin:origin} }
       }
@@ -65,7 +75,7 @@ define(function(require) {
         }
       }
       return stepToCount(rel, dur, pattern, tc)
-              .filter(({value,_time}) => value !== undefined && rel + _time + origin < end - 1e-9) // Discard rests, and anything past a to sx end
+              .filter(({value,_time}) => value !== undefined && rel + _time + origin < end - 1e-9) // Discard rests, and anything past the anchor's end
               .map(event => {
                 event.count += origin
                 expandDefaultFlags(event)
@@ -650,8 +660,8 @@ define(function(require) {
       assert([], p(3))
 
       sections.runStartBeat = 0
-      p = root('X on sx loop 1', {}) // Created mid-run: like plain loop, the current loop still plays
-      assert([{value:'X',dur:1,_time:0,count:5,idx:5}], p(5))
+      p = root('X on sx loop 1', {}) // Created mid-run: silent until the next run
+      assert([], p(5))
       assert([], p(6))
       sections.runStartBeat = 7
       assert([{value:'X',dur:1,_time:0,count:7,idx:0}], p(7))
@@ -720,6 +730,36 @@ define(function(require) {
       assert([], root('123 to sx', {})(0))
 
       sections.runEndBeat = savedEnd
+      sections.runStartBeat = savedStart
+    }
+    { // on N / to N: anchored to every N beats from sections.runStartBeat
+      let savedStart = sections.runStartBeat
+      let vals = (p, from, to) => { let r = []; for (let i=from; i<to; i++) { r.push(p(i).map(e => e.value).join('')||'.') } return r.join(' ') }
+      sections.runStartBeat = 0
+      assert('1 2 . . 1 2 . . 1 2', vals(root('12 on 4', {}), 0, 10))
+      assert('1 2 3 4 1 2 3 4', vals(root('12345 on 4', {}), 0, 8)) // Cut at the next window
+      assert('1 2 1 2 1 2 1 2', vals(root('12 on 4 loop 2', {}), 0, 8))
+      assert('. . 1 2 . . 1 2', vals(root('12 to 4', {}), 0, 8))
+      assert('2 3 4 5 2 3 4 5', vals(root('12345 to 4', {}), 0, 8)) // Only the tail
+      assert('. . . 12 . . . 12', vals(root('12 to 4', {dur:1/4}), 0, 8))
+      assert('1 2 1 2 1 2 1 2', vals(root('12 loop 1000 to 4', {}), 0, 8)) // Phase aligned to end each window
+      assert([{value:2,dur:1/4,_time:3/4,count:3.75,idx:1}], root('12 to 4', {dur:1/4})(3).slice(1))
+
+      sections.runStartBeat = 2
+      p = root('12 on 4', {})
+      assert('1 2 . . 1 2 . . 1', vals(p, 2, 11))
+      sections.runStartBeat = 7 // New run: windows realign
+      assert('1 2 . . 1 2', vals(p, 7, 13))
+
+      sections.runStartBeat = 0
+      p = root('12 on 4', {}) // Started mid-window: silent until the next window
+      assert('. . . 1 2 . . 1', vals(p, 1, 9))
+      p = root('12 on 4', {}) // Started on a window start: plays
+      assert('1 2 . .', vals(p, 4, 8))
+
+      sections.runStartBeat = 0
+      p = root('now 12 on 4', {})
+      assert('1 1 2 . .', vals(p, 3, 8)) // now plays immediately, then the window boundary restarts it
       sections.runStartBeat = savedStart
     }
     assertSameWhenStartLater(() => root('01 + 23', {dur:3.17}))
