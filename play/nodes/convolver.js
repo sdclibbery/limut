@@ -1,18 +1,10 @@
 'use strict'
 define(function(require) {
-  let {addNodeFunction} = require('play/nodes/node-var')
+  let {addNodeFunction,positionalParamKey} = require('play/nodes/node-var')
   let system = require('play/system');
   let {evalMainParamEvent} = require('play/eval-audio-params')
   let {evalParamFrame} = require('player/eval-param')
-
-  function mulberry32(a) {
-    return function() {
-      var t = a += 0x6D2B79F5;
-      t = Math.imul(t ^ t >>> 15, t | 1);
-      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    }
-  }
+  let {mulberry32,generateIR,memo} = require('play/ir-gen')
 
   let evalArg = (arg, v, e,b) => {
     if (arg.modifiers === undefined) { arg.modifiers = {} }
@@ -70,6 +62,34 @@ define(function(require) {
     return node
   }
   addNodeFunction('convolver', convolver)
+
+  let space = (args,e,b) => {
+    let rate = system.audio.sampleRate
+    let p = {
+      rate: rate,
+      length: evalMainParamEvent(args, positionalParamKey(args, 'length'), 1, 's', e),
+      hf: evalMainParamEvent(args, 'hf', 0.4, undefined, e),
+      predelay: evalMainParamEvent(args, 'predelay', 0, 's', e),
+      size: evalMainParamEvent(args, 'size', 0.5, undefined, e),
+      er: evalMainParamEvent(args, 'er', 0.5, undefined, e),
+      build: evalMainParamEvent(args, 'build', 0.05, 's', e),
+      width: evalMainParamEvent(args, 'width', 1, undefined, e),
+      seed: 1,
+    }
+    p.length = Math.min(Math.max(p.length, 0.01), 20)
+    p.hf = Math.max(p.hf, 0.02)
+    let buffer = memo(JSON.stringify(p), () => {
+      let [l, r] = generateIR(p)
+      let buf = system.audio.createBuffer(2, l.length, rate)
+      buf.getChannelData(0).set(l)
+      buf.getChannelData(1).set(r)
+      return buf
+    })
+    let node = system.audio.createConvolver()
+    node.buffer = buffer
+    return node
+  }
+  addNodeFunction('space', space)
 
   // TESTS //
   if ((new URLSearchParams(window.location.search)).get('test') !== null) {

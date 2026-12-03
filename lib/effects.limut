@@ -83,6 +83,10 @@ set gatedverb = {length:1/4b, fade:0.05, rise:0, hpf:200} -> bwhpf{hpf} >> convo
   length:length
 }
 
+set room = {length:0.6s} -> space{length:length, hf:0.35, size:0.25, predelay:4ms, build:20ms}
+set chamber = {length:1.2s} -> space{length:length, hf:0.4, size:0.5, predelay:10ms, build:40ms}
+set hall = {length:2.5s} -> space{length:length, hf:0.3, size:0.9, predelay:25ms, build:80ms}
+
 set echo = {time:1/8b,feedback:0.7,max} -> delay{time,feedback:feedback,max:max??max?:time*2}
 
 set pingpong = {time:1/4b,feedback:0.7} -> panner{1}>>delay{time,feedback:flipper*feedback}
