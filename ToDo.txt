@@ -3,9 +3,14 @@
 =================================================================================================================================
 ?Should pattern 'on' and 'to' automatically imply 'once' as well?
 Want to be able to `123 once on every 8` for example, or maybe just `123 once on 8`
-Reverb ducked against dry signal; Make generic dry ducker if possible??  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
  Or generic []{by:512} or something? now replaces with current time in source?
+"on next 4 " / "on next 28 of 32 " syntax to execute a line on the next beat count
+  - but how not to repeat this if rerun? replace now/next in source with actual count?
+"every 4 " / "every 28 of 32 "
+"until next 16 set (bass,kd) amp=0" ? - but how not to repeat this if rerun?
+"by next 16 set bass amp=0" - lerps to the new value - but how not to repeat this if rerun?
+Reverb ducked against dry signal; Make generic dry ducker if possible??  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 ?arc perf: Still have on beat problem with short dur; Undo the chord thing, and look at better ways of triggering the synth instead
  !very slow on any arc shader change on the pi
  Compile shaders in the background on the Pi
@@ -21,7 +26,6 @@ Reverb ducked against dry signal; Make generic dry ducker if possible??  fx=let{
   must work for live players too
 Do want to allow multiple players from one limut instance to use the hub75 and blend together
 Wavetable filter like filtertable by kilohearts
-pattern brackets to allow eg (094 crop 7 + 1) crop 30 + 98
 ?sdsin/sdsquare/sdsaw/sdtri (may be approximate only)
 ?support for piecewise as shader code not textures?
 Multiple audiocontexts, set context='foo' on a player. Allows audio rendering to be split over multiple cores
@@ -30,13 +34,10 @@ grain should have offset param, would allow more interesting effects; granular d
  Report Chromium bug:
   It's a genuine, current bug and I'd file it. Want me to build the standalone repro — a plain HTML page with no limut
    the osc → biquad → gain →  param loop next to the → audio control, plus the CDP capture procedure — so you can attach it to an issue?
-Multiband effect that does spectral side chain ducking
+Multiband effect that does spectral side chain ducking (buildable now from multibandbp+follower, like vocoder)
  Eg I have a lead that sometimes can't be heard over an arp. I want to duck the arp spectrally based on the lead
 !dbd is weak?
 ? Chebyshev shaper
-?Granular synth?
-?pattern operators are expression operators, default pattern is parsed as an expression
- eg pattern=`123`+`456` , and also crop etc become expression operators (or replace with eg % ?? eg `123` crop 8 === `123`%8)
 ?Thing like mix but puts dry on left and wet on right; eg for phaser
 !tts{} does not repeat, so its not useful in fx chain. Want to either trigger it, or set a repeat interval
  // l supersaw 001236, fx=vocoder{tts{'take your place'}}*8, oct=2, dur=1/2
@@ -48,9 +49,14 @@ Claude fable suggested good default mastering chain; try it out:
  IF its good, can it be a preset somehow??
 Should be able to write actual unit tests in limut for limut functions? How would this work?
 Support just intonation etc
-!! Doesnt work properly:  fx=tilt{+10db*[-1,1]l4@f}  but this works:   fx=tilt{[-10db,+10db]l4@f}
- THIS is because +10db is immediately converted to a scalar, then multiplied by -1/+1 which is invalid for the filter
- Only real solution is to change the whole way units work - and for dB thats much more complicated because non linear (but worth it??)
+Units
+ !! Doesnt work properly:  fx=tilt{+10db*[-1,1]l4@f}  but this works:   fx=tilt{[-10db,+10db]l4@f}
+  THIS is because +10db is immediately converted to a scalar, then multiplied by -1/+1 which is invalid for the filter
+  Only real solution is to change the whole way units work - and for dB thats much more complicated because non linear (but worth it??)
+ !Should have operator support for units; eg [0.001s,1hz]e
+ Really time{} and b and so on should all return values in beats, not unitless
+ ?Consistent units for node functions? Should all be s/hz not b so osc/lfo make sense? Or support lfo{hi:1b} ??
+  Or should all take same default units as params for consistency?
 !when collaborating, gamepad and midi numbers must be consistent for all peers
 ?main volume slider should be killed; just do  set main amp*=slider if you want one...
  ??Time to review the UI generally? make smaller / tidy up?
@@ -67,7 +73,7 @@ electron performance
 Hub75 display: Image textures (tex{'url'}) over the protocol: needs the encoded file bytes fetching host side
 
 ==== audio ====
-? Granular base preset using audiosynth, allowing playing of notes
+? Granular synth: base preset using audiosynth, allowing playing of notes
  ? Maybe practice by making a playable blips preset??
 !! If reference this. params inside an fx chain, have to stop and restart the player for them to update :-(
   a audiosynth, fx=osc.sin{this.f}*0.01, f=[100:300]l@f
@@ -76,8 +82,6 @@ WebAudio node graphs as first class values
   ???? {} for parallel nodes should be (), no???
   And should hoist, eg fx=osc{(108,110,112)}>>lpf{400}*0.06
  mono{}
- ?Consistent units for node functions? Should all be s/hz not b so osc/lfo make sense? Or support lfo{hi:1b} ??
-  Or should all take same default units as params for consistency?
  ! a audiosynth, play={osc,osc}  TypeError: waveEffects(...).connect is not a function
  ?Dont recreate fx chain if the param string hasnt changed?
  !evalMainParamFrame (and what it calls) should use the REAL event, not the params object
@@ -90,15 +94,6 @@ WebAudio node graphs as first class values
  e = ev(0,0,4); e.foo = parseExpression('mockaudionode{test:17}')
   assert(17, evalParamFrame(parseExpression('mockaudionode{test:this.foo}'), e, 0).test.connected[0].test.value)
   !! So foo is evalling without any context where a destructor makes sense :-/
- DOCS
-   description of node as a value type
-   connect op >>
-   (other) ops support nodes +-*, and mixture of nodes and values
-   fx param
-   audiosynth; play param
-   user defined function syntax, inc argument syntax plus default args, plus positional args
-   trig maths functions
-   debug log function
 !fxMixChain should push fade out TTL to fx chain so it doesn't cut off delayed notes
  !Better fade out time. If you dont have any delays/reverbs etc you want to stop sooner; eg a audiosynth, fx=osc>>gain{0.02}
 !set lpf2 = lpf etc does not work!!! I think the args do not get passed in anymore??
@@ -110,7 +105,7 @@ WebAudio node graphs as first class values
 ? dubdelay{control,delayTime:3/4}
  ??? trigger{control,time:1} to drive it; eg dubdelay{trigger{gp.rt}}
 MediaStreamAudioSourceNode node source function
-midi controller support
+midi
  ?What happens if: midi{[1,2]t4} ??
   Is it worth worrying about? Error at least? Or just support it?
   ?Same for gamepads!
@@ -118,10 +113,6 @@ more midi value conversion mapping
   rel mode for midi player and midi{'notes'}; convert to nearest diatonic note with no sharp/flat; do not force chromatic scale
   root? Does not account for scale root, so can always play in c?
   custom perc mappings? syntax?
-eq{}: takes variable number of params and defines crossovers as needed
-  Eg eq{0db, 10db, 0db} would be a three band
-  How to arrange filters for this? clean crossover, minimum phase distortion
-  Multi band compression? - ie can supply a chain for each band instead of just a gain value
 Limiter, compressor should have makeup gain param
   And good useful defaults
 Fade in/out params for player; Only apply when player is started or stopped, not just reparsed. Specify a time to fade over
@@ -134,13 +125,7 @@ More audionode functions
   ?Suggest a single node function that splits to l/r and provides a chain param for each, then merges??
   ?But what if you wanted to ping pong? https://stackoverflow.com/a/20686936
  Basic node functions for all AudioNode types: check all are done
-Create a helper lib with useful functions (think about namespacing)
-  filters: lpf, hpf, bpf, notch, apf, psf, lowshelf, highshelf, peaking
-  chop, ring, mono, pan, shapers (drive, tanh, etc...), compressor
-  chorus, phaser, flanger, echo, room, reverb, ultracomb, shimmer
-  stereoflip, shifter
-  oscillators
-  maybe refactor existing envelope stuff actually??
+Helper lib: still missing notch, chop, ring, mono, stereoflip
 !!?Limiter permanently showing on??? Only on firefox desktop??
 !!!! s causes the k to get filtered somehow! But then p restores to normal!!! Something to do with the `X`?? Reencode sample???
  k perc X...
@@ -152,7 +137,6 @@ Create a helper lib with useful functions (think about namespacing)
  ! `this.` is still causing a problem. Is there a way to decide whether it really needs to be per frame?
   This is a big problem for presets like ambi, where tons of things are derived params
  ! Also  s saw, dur=1/4, oct=2, amp/=10, lpf=1000*[0,1]l1/4@e  is getting per frame on the q!
-!!phaser (and psf) are not doing normal phaser things. Rewrite them as multiple allpass in series at same freq, mixed with dry
 !!Setup some guitar presets; test with acoustic sample
   https://upload.wikimedia.org/wikipedia/commons/6/67/AcousticGuitarSample.ogg
   CHILLED: e external, mono, suck=1/32, amp*=24, flanger=8b, room, fx=mix{airverb}
@@ -166,8 +150,7 @@ AudioBufferSourceNode: Support stereo for user functions
 Use []e / []e@s for all envelopes?
  ?Deprecate att, dec, sus, rel etc params and prefer envelope=[]e??
  ??Also deprecate other att/rel params; eg in pitchedperc, fm operator etc???
-Hpf for chorus
-Would be nice to have a unison param with stereo spread for many base synths?
+chorus{}: hpf, ?feedback
 Delay or offset sub-param for glide?
 Should be a mix subparam on echo?
 Mix param for all filters, want to  s saw .75 crop 6 + 68, lpf={100,mix:1-envelope{d:500}}
@@ -196,6 +179,7 @@ Legato Tie
  !? Consider if a monophonic synth type would help, even if that's the only thing that would support legato..??
  Allows multiple pattern notes to be played without envelope retrigger
  Should allow 303 slide
+ Legato Eg on a 303, When 2 notes slide they are legato, and the amp and filter envelopes do Not reset for the second note...
  Either do by extending one note across all tied notes and changing pitch along the way
   ?But how to calculate pitch changes? And what about other paramas and flags on the tied notes
  Or, do by playing multiple notes in such a way that their envelope, envelope{} and []e play subsections
@@ -209,21 +193,12 @@ TB303 realism
   https://www.youtube.com/watch?v=KwL2S5LRzFM&t=1107s
    3#3#ds3#ua3#d3#us3#d3#a3as  - but needs legato slide
   https://www.audiorealism.se/audiorealism-bass-line-2.html
-Half wave rectifier shaper
- Symmetric but center half at zero then rise up
- Really want user functions and define your own shape
-??can set high/mid/low params on reverb to EQ signal prior to reverb - Also on entry to all waveeffects?
-Legato Eg on a 303, When 2 notes slide they are legato, and the amp and filter envelopes do Not reset for the second note...
-? Feedback for chorus?
 ? Freeze delay, or sample recorder, or looper?
 !Add=slider still only grabs one value per beat for audio synths (works for visual)
 !Calculating pulse from analyser should involve a perceptual loudness curve
 !Why does convolver reverb cause stereo bias?
-!Pan should be equal power when panned?
 Impulse destructor should be snappier? It probably waits too long to clean up
  ?Same for play???
-?Ability to apply effects like compress, drive, reverb etc in bands - So you can compress low, mid and high independantly
- ?EQ sub Params on input to reverb etc? Eg reverb={2,high:4db,low:-4db}
 Allow non-chord multiple bus outputs from one player; (bus1, bus2) etc
  Bus subparam for mix level (per frame); eg   p ping 0, bus={bus1,mix:1/2}
   Also want to be able to split multiband too
@@ -234,22 +209,17 @@ Should be able to have multiple bandpass and notch filters
 External player should be a bus-like player, with no events ?? Will this still have an fxMixChain??
 !echo={1,feedback:0} should still produce a single delayed echo
 Stereo widener effect: https://www.soundonsound.com/techniques/classic-stereo-widening
-Convert pwm and ?noise to webassembly, performance is terrible compared to native oscs
+?Convert noise to webassembly, performance is terrible compared to native oscs
 Reverb gate: room={1,gate:1/4}
 Multiple unnecessary gain nodes even from default effects chain (that has no effects)
-Envelope follower? Pitch follower? for external synth
+Pitch follower? for external synth
 formant/vowel effects for vocal aaa/ooo/choir effects
 Is it possible to control rate per frame?
 Look into improving quality of samples playing at slow rates?
 Drive should be per frame
-Pluck/guitar synths
- https://fazli.sapuan.org/blog/electric-guitar-synth-in-html5/
- https://github.com/ronkot/ks-guitar-synth/blob/master/src/js/guitar-string.js
- https://github.com/mohayonao/pluck-string-node/blob/master/index.js
 Nice gentle pads
 FM krunchy bass - https://www.youtube.com/watch?v=1XbrTC0NndM
-Preload samples immediately after parsing
-speech synth
+Preload samples and images immediately after parsing, not on first use
 soprano synth - use vib effect - aaah synth: https://github.com/AppGeo/web-audio-examples/blob/master/formant.html
 support -ve rate for reverse playback
 Normal bass synth
@@ -286,7 +256,7 @@ FM wood synth - https://www.youtube.com/watch?v=dXo_493fEpU
   args at all
 !dmx addL is ugly and confusing...
  consider lights={add:{}} rather than add={} ??? plus={} not add={} ???
-webcam: can choose device if do getUserMedia then enumerateDevices then getUserMedia AGAIN asking for the specific label
+webcam
  ??Don't update textures when not being displayed
  Check performance in various scenarios: cpu load; try with different resolutions
 !Buffer freezes on code update
@@ -303,6 +273,8 @@ Filter param for all texture based synths (including buffer feedback)
 ?Some kind of antialiasing for perspective distance; even if its user configurable
  ? point sampled antialiasing? will be very inefficient/slow?
  ? some kind of hinting to the actual shader?
+ Antialias param?? Subpixel supersampling??
+ eg for grid shader in perspective distance?
 !Should really multiply feedback params by dt, otherwise the rate of feedback motions will be framerate dependent
  Tricky to do; have to eval params first them multiply, and it's very param dependent; eg zoom vs scroll
 Generative visual synth
@@ -312,23 +284,19 @@ Make buffer param work per frame
  !!This fails at the moment because the synths are added to only one buffers renderList, and its done per event not per frame
 Can set texture repeat for text and image etc synths? Subparam or not?
  ? Not needed now we have repeat param?
-Starfield shader; https://www.shadertoy.com/view/WdyXDm
 Should the coord system for text positionin not be -1:1 like for normal loc?
 slitscan param for 2001 style slitscan, subparams for shape, rotation
 Gradient values should give different types of gradients eg radial etc
 video synth (use video element to load video file; don't try and target eg youtube)
  can play audio through external audio synth??
-Antialias param?? Subpixel supersampling??
 Nice shader idea? https://tanck.nl/wallpaper/
 Spiral and noise and shimmer predistortions
 Possible nice shader https://twitter.com/zozuar/status/1438117355746377728?s=03
 Consider pushing data of each event into a texture so a shader could display all events, eg as 2D patterns or voxels or 3D shapes
 Disco glowing geometric shapes shader
 make vignette work with window
-Some form of anti aliasing eg for grid shader in perspective distance?
 Add rotate to loc
  Handle: aspect ratio, off centre x/y, window
-Start image download on parse not on first use
 Support echo for visuals? Additive but dimmed, time turned back? Move down??
 noise/film grain
 Sprites duration should include rel? Or not??
@@ -356,9 +324,6 @@ shadertoy synth multiple channels
 =================================================================================================================================
 =================================================================================================================================
 ==== other ====
-!! cannot use follow player on gamepad/midi/keyboard player, because they do not use getEventsForBeat
- Would have to rewrite follow player somehow: shadow the play() method maybe??
-!Commented parse expression unit tests
 ?check midi player vel and make per frame?
 Parse 'this' as a keyword string never a parseVar, and pre optimise lookup op to a simple function
  Have to do it at the top of eval-operator operator() function
@@ -366,15 +331,11 @@ Parse 'this' as a keyword string never a parseVar, and pre optimise lookup op to
 User defined functions:
  ?How to avoid evalling function call args repeatedly due to them also being treated as modifiers?
  !Should be able to access the default e and b params. Can get rid of time global??? And `this.` ?????????
-Give each event a unique ID
- Use it for memoisation instead of weak map
- And use it for seeding rand for per-event; then follow player can get the same randoms by using the same IDs?
 !! floor doesn't work with delay:  r readout 1234, delay=floor{[0:1]l3@f,to:1/4}
 Cooler effect when update code
 More time modifiers
  offset
  rate
- time - set time directly to an expression - DONE
  Random noise rewrite to use piecewise
   []n:  []n1  =>  [ rand{step:2} ,~1; rand{step:2,offset:1} ,~1; ]time*1
 Really REALLY want to be able to modify from delay overrides:  p saw 0, add=[0:7]r, delay=(0,{1/2,add+:2})
@@ -390,13 +351,8 @@ Syntax to allow use of clamp and normalise for []{}?
 !Ordering of players makes this fail; readout doesnt get a chord when it should
   r readout, add=p.add, loc={y:this.voice/2}
   p readout, oct=(4,4), add=floor{[]r*7}, fore=0
-!Not getting the SAME random values that the other player got; eg:
-  p ping, oct=(3,3), add=floor{[0,14]r}, dur=2
-  r readout, add=p.add, loc={y:this.voice/2}, dur=1/8
-!!Dont get actual values from random on another player
- p ping, oct=(3,3), add=[0,14]r, dur=2
- r readout, add=p.add, loc={y:this.voice/2}
-!Should have operator support for units; eg [0.001s,1hz]e
+!v readout 0, add=[0,(1,2)]r, loc={y:this.voice/2}
+ Should get either 1 event with `0` OR 2 events with `1` and `2`, but get all kinds of mixtures
 Voice leading
  !!!IDEA: each event should be able to access the previous event (in its voice), and others in its chord? Then could calculate leading?
  ? Very clever or just noodles with random walks? Experiment...
@@ -406,6 +362,7 @@ Voice leading
   b techbass .00 crop 16, add=root, cutoff/=4
   sp softpad, add=ch
   ld chime 070., add=ch.[0,rand,rand,rand], amp*=3/2
+  ?Probably want voice leading on expressions not patterns anyway??
 range function eg (0,2,4,6).range{0,to:riser*3}
  IOW range{a,to:b} === (a,a+1,a+2,...,b)
 !this var lookup failing in various ways:
@@ -419,17 +376,15 @@ range function eg (0,2,4,6).range{0,to:riser*3}
 root{chord} function that takes a chord and returns the root
 ?sound param can be overridden, so it defaults to pitch/oct/scale etc but you can override so the pattern can specify chord index etc
  ?Not necessary because [0,1,2] is effectively a pattern that can be used to select from chords?
-Really time{} and b and so on should all return values in beats, not unitless
 Should be able to:  v gradient 0, fore.g=0  And it navigates or creates maps as needed. or  t trance 0, reverb.hpf=0
  Needs to work for overrides too eg  body.boost+=100
-!v readout 0, add=[0,(1,2)]r, loc={y:this.voice/2}
- Should get either 1 event with `0` OR 2 events with `1` and `2`, but get all kinds of mixtures
 ?New timevar for "advance every time its read" eg  p ping (00), add=[0,2,1,3]??  same as  p ping (02)(13)  ?
 Should be able to [0:1]n{per:'event',seed:0} ie so the sequence repeats on every event
 Pattern update
  Generative features:
  • brackets for precedence
   ( 0 + 1 * 2 ) crop 16 - 0110110110110110
+  (094 crop 7 + 1) crop 30 + 98
  • p ping 01 pad 4  - 01..
   1234 pad 3 - 123
  • p ping 01 prepad 4  - ..01
@@ -447,17 +402,20 @@ Pattern update
   ?Would define new pattern operators?
   ?Can the existing pattern syntax support what would be needed?
   ?What arguments would be passed to a pattern operator definition?
-  ?Probably want voice leading on expressions not patterns anyway??
+ ?pattern operators are expression operators, default pattern is parsed as an expression
+  eg pattern=`123`+`456` , and also crop etc become expression operators (or replace with eg % ?? eg `123` crop 8 === `123`%8)
+ ?Want pattern language that expresses things like "2 beats anticipation of every 16" etc
+ Should allow (024)^etc
+ extending patterns like every/sometimes/offadd/stutter etc
 ?P ping 01, add=2 should really be p ping 01, value+=2 ?
  ALSO, really would like to be able to be able to  P ping 0123, value=ch[this.pattern_value]  but nicer somehow...
+ Can set value param to override the pattern value
 Support continuations inside chords in pattern literals
  Continuation in chord means take up that "voice slot" in the chord by continuing the previous event
  So all continuations in a chord are initial continuations
  Have to add extra "timing rests" to keep the timing lined up in stepToCount
  Test cases:  0(_1__)  0(__)  0(_(_1_))  0[(_1_)2]  0[(__)2]  0<(_1_)2>  (01)(_2)  (0[12])(_3_)  <[(0)]><[(_)]>
-!Follow player event params should be evaluated at the time of the _original_ event for canons
 Should support dur chords for polyrythms
-?Want pattern language that expresses things like "2 beats anticipation of every 16" etc
 ?How's about a slider that only gives output when you click/hold it? So you control note duration/rest as well as pitch?
 Should be able to stutter={4,dur:1}
 !Syntax colouring is case sensitive; eg  `Set` does not get coloured correctly
@@ -472,14 +430,24 @@ Follow player sort-out
    OR!! Should the follow player keep a queue of the events from the main player, delayed as needed?
   ?Do other things like timevars get followed correctly with correct delay?
 !`p1 ping 0, dur=4, foo=[100,1000,100]e \n p2 kal 0, dur=1, amp=p1.foo/1000` the []e is evalled in the WRONG players dur
+ !! cannot use follow player on gamepad/midi/keyboard player, because they do not use getEventsForBeat
+  Would have to rewrite follow player somehow: shadow the play() method maybe??
+ !Follow player event params should be evaluated at the time of the _original_ event for canons
+ !`d dsaw 0 | p ping follow d` the ping is played using the saw wave!!
+ Give each event a unique ID
+  Use it for memoisation instead of weak map
+  And use it for seeding rand for per-event; then follow player can get the same randoms by using the same IDs?
+ Player var lookup of another player's randoms:
+  !Not getting the SAME random values that the other player got; eg:
+    p ping, oct=(3,3), add=floor{[0,14]r}, dur=2
+    r readout, add=p.add, loc={y:this.voice/2}, dur=1/8
+  !!Dont get actual values from random on another player
+   p ping, oct=(3,3), add=[0,14]r, dur=2
+   r readout, add=p.add, loc={y:this.voice/2}
 !add=(0,2,4,6)[rand]{per:2,seed:0} doesn't work; rand chord indexer needs to respect time modifiers and seed etc
 !Really need a complete audit of time vs count. Need the code to be clear and unambiguous which is which. There will be issues to fix. Look at []e and []e{per}
 !Pattern does not have correct timing: <3[45]>_
-"on next 4 " / "on next 28 of 32 " syntax to execute a line on the next beat count
-  - but how not to repeat this if rerun? replace now/next in source with actual count?
-"every 4 " / "every 28 of 32 "
-"until next 16 set (bass,kd) amp=0" ? - but how not to repeat this if rerun?
-"by next 16 set bass amp=0" - lerps to the new value - but how not to repeat this if rerun?
+ _ extends all notes properly, even across brackets (eg <1[.3]>_ etc)
 !().accum should work - why doesn't it? I guess the chord voices haven't been split yet?
  r readout 0, loc={y:2/3-this.voice/2}, add=([0,1]t1,[0,1]t2).accum
 Variable rate expressions somehow EG  addc=[-1,1]s[1/8:1]e  Or  addc=sin{[1/8:1]e*6.28}  or something
@@ -493,7 +461,6 @@ For breakbeats, need a param to switch the pattern step used for an event
   Unless some params are stored per player? And can be used to modify pattern evaluation? Arguably, dur is already like that?
  !Actually apply shuffle in the pattern?
 ?Functions for making chords?
-Some sort of matching or booleans would be handy; eg  rel=2+6*(this.value<0)  or maybe  rel=match{this.value,default:2,-7:8}
 ?Should be able to stutter with euclidean (or other?) patterns??
 ?stutter subparam for overriding interval between stuttered notes?
 !v glow 0, loc=sparkle, fore=(red,blue)[max]
@@ -503,8 +470,6 @@ Allow mixing , and :   Eg  [0,2:4,5]r  meaning 0 or 2 to 4 or 5  Or  [0:4,7,9:10
  I guess we might process any per-frame callbacks every frame while waiting for the event?
 allow root param on player to override global root (add or replace?)
 ?slider{max:(1,2)} should work
-!`d dsaw 0 | p ping follow d` the ping is played using the saw wave!!
-Pattern: should allow (024)^etc
 Fullscreen not working on safari
 [0,1]n should randomly choose one of 0 or one then smooth between them, [0:1]n should pick random values between 0 and 1...
  In which case, rewrite it as the main random, but then smoothed
@@ -517,7 +482,7 @@ multiline command fix: // should only comment out that one line
 Need an additional eval interval; eg @i for 'per instance', so for each individual 'note' instance (each call to play)
  Useful for providing variation between (1,2,3,4) multiplied out sub-events without having to go full-on per frame, expecially for eg []r
  ? Isn't that what @e should be? And then we could have @t for 'eval once for all chord values'
-Better syntax highlighting for {} brackets; maybe bracket match highlighting??
+Better syntax highlighting for {} brackets
 ma{v,window:1} - calculate the moving average of a value over a given time window
 Can specify params for all players except those in group 'set !bass amp=0' 'set !(kd,sd) amp=0'
 ? rl, rt (==r), rs (==n); el (==e), es, et ?
@@ -536,11 +501,8 @@ Tutorials
  Link on this page
  Link on README
 Can't override dur from set command
-Can set value param to override the pattern value
 syntax coloring: colour for patterns
 Allow variable durations eg [0:1]l(3+[1:2]t4) etc
-extending patterns like every/sometimes/offadd/stutter etc
-_ extends all notes properly, even across brackets (eg <1[.3]>_ etc)
 rests in params
 
 
@@ -610,8 +572,6 @@ Language features
  Signals for continuous time variation
  Events for discrete actions
  Nodes and routing
-User defined functions can be evaluated or translated (eg into shaders)
- So user functions for wave shaping, colour mapping, shader cores, convolution impulses, etc
 Debug any signal by visualising time or frequency domain
 Sources and effects and routing, with default routing
 Units for everything Hz, bts (beats), ms etc
@@ -780,8 +740,6 @@ Change requirements:
 * this. and p1. get you the player parameters, not the event; you can get array of active events too if you want
 * All user functions can access event/b args if they want; get rid of time global var
 * Drop blend=max . blend='max' is absolutely fine!
-* Add a conditional expression; if/else or ?: or pref some kind of matching
-* Add some kind of let expression to define local vars in functions
 * What can be cleaned up in eval-params?
 
 =================================================================================================================================
