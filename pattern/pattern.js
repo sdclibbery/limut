@@ -65,6 +65,10 @@ define(function(require) {
       let rel = count - origin
       if (pattern.anchor !== 'sectionEnd') { rel = Math.max(0, rel) }
       if (rel <= -1) { return [] }
+      // Not asked for some beats (eg its player id held a keyboard player meanwhile; keepState carries
+      // the pattern across): restart where a fresh pattern would be, or every missed step plays at once
+      if (tc.lastRel !== undefined && rel > tc.lastRel + 1 + 1e-9) { tc.inited = false }
+      tc.lastRel = rel
       if (!tc.inited) {
         tc.inited = true
         // A fractional origin inside this beat inits as a start from step 0
@@ -594,6 +598,16 @@ define(function(require) {
     assertSameWhenStartLater(() => root('0<1<23>>', {}))
     assertSameWhenStartLater(() => root('0<1[2<34>]>', {}))
     assertSameWhenStartLater(() => root('<12>_', {}))
+
+    { // Not asked for some beats: carry on as a fresh pattern would, without playing the missed steps
+      let gapped = root('02_<798.>', {dur:1/4})
+      for (let i=0; i<4; i++) { gapped(i) }
+      assert(root('02_<798.>', {dur:1/4})(40), gapped(40))
+      assert(root('02_<798.>', {dur:1/4})(41), gapped(41))
+      let missed = root('0', {dur:1})
+      missed(0)
+      assert([{value:0,dur:1,_time:0,count:9,idx:9}], missed(9))
+    }
     assertSameWhenStartLater(() => root('(01)', {}))
     assertSameWhenStartLater(() => root('(01)_', {}))
     assertSameWhenStartLater(() => root('(0[12])', {}))

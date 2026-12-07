@@ -27,6 +27,7 @@ define(function(require) {
   let sections = require('section/sections')
   let sectionButtons = require('section/section-buttons')
   let consoleOut = require('console')
+  let stallWatch = require('stall-watch').watch
   require('man')
   require('play/bench')
   let collaboration = require('collaboration')
@@ -157,13 +158,15 @@ define(function(require) {
   let beatLatency = 0
   let lastVisualsActive
   let tickCount = 0
-  let tick = (t) => {
+  let frame = () => {
+    stallWatch.mark('start')
     clearCallTree()
     let now = system.timeNow()
     let beat = metronome.update(now)
     let beatTime = metronome.beatTime(now)
     let spectrum = system.spectrum()
     let pulse = spectrum[0]*spectrum[0] + spectrum[3]*spectrum[3]
+    stallWatch.mark('gamepad')
     try {
       gamepad.perFrameUpdate(now)
     } catch (e) {
@@ -178,6 +181,7 @@ define(function(require) {
       console.log(e)
       clearCallTree()
     }
+    stallWatch.mark('dmx')
     try {
       dmx.perFrameUpdate(now)
     } catch (e) {
@@ -186,6 +190,7 @@ define(function(require) {
       clearCallTree()
     }
     if (beat) {
+      stallWatch.mark('beat')
       mainVars.update(Math.floor(beat.count), beat.count)
       let sectionChanged = false
       try {
@@ -206,8 +211,11 @@ define(function(require) {
       let playBeat = () => {
         Object.values(players.instances).forEach(player => {
           if (player !== undefined) {
+            stallWatch.mark('player', player.id)
             try {
-              player.play(player.getEventsForBeat(beat))
+              let es = player.getEventsForBeat(beat)
+              stallWatch.mark('play', player.id)
+              player.play(es)
             } catch (e) {
               consoleOut('🔴 Run Error from player '+player.id+': ' + e)
               console.log(e)
@@ -229,6 +237,7 @@ define(function(require) {
       } else {
         playBeat()
       }
+      stallWatch.mark('beat end')
       let timeNow = (new Date()).getTime() / 1000
       beatLatency = ((timeNow - lastBeatTime) / beat.duration) - 1
       lastBeatTime = timeNow
@@ -238,6 +247,7 @@ define(function(require) {
       clock.innerText = new Date().toLocaleTimeString('en-GB', clockFormat)
       collaboration.broadcastSync()
     }
+    stallWatch.mark('audio frame')
     try {
       system.frame(now, beatTime)
     } catch (e) {
@@ -247,6 +257,7 @@ define(function(require) {
       clearCallTree()
     }
     tickCount++
+    stallWatch.mark('draw')
     if (ctxGl) {
       try {
         let visualsActive = drawSystem.frameStart(now, beatTime, ctxGl, canvas.width, canvas.height, spectrum, pulse)
@@ -261,6 +272,7 @@ define(function(require) {
         clearCallTree()
       }
     }
+    stallWatch.mark('hub75')
     try {
       // After frameStart, so a layer bound by this frame's events gets its first packet this frame
       hub75.perFrameUpdate(now, beatTime)
@@ -271,6 +283,7 @@ define(function(require) {
       console.log(e)
       clearCallTree()
     }
+    stallWatch.mark('ui')
     sectionButtons.update() // Per frame (not per beat) so new sections and clicks show immediately; diffs internally
     vuMeterL(system.meter('L'), -30, 0)
     vuMeterR(system.meter('R'), -30, 0)
@@ -293,7 +306,13 @@ define(function(require) {
           + `, ${system.voiceCount()} worklet voices`
       }
     }
+  }
+  let tick = () => {
+    // Requested first, so a tick the browser kills for running too long doesn't stop the loop.
+    // end() in finally so a throw isn't mistaken for a kill, which nothing after it survives.
     requestAnimationFrame(tick)
+    stallWatch.start()
+    try { frame() } finally { stallWatch.end() }
   }
   requestAnimationFrame(tick)
   mainVars.reset()

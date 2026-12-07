@@ -2,6 +2,7 @@
 =================================================================================================================================
 =================================================================================================================================
 ?Do want visuals to respond to individual event hits
+ Want easy way to normalise output by number of playing events? Or not?
  pianoroll function; should scroll other way, and notes should only appear when they start
   Must work for live players too: notes extend the wrong way???
   Should mod pitch down so its in range to be visible
