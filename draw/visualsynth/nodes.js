@@ -12,6 +12,10 @@ define(function(require) {
   let {srgb2linHelper,lin2srgbHelper} = require('draw/visualsynth/shader-colour')
   let consoleOut = require('console')
   let feedback = require('draw/visualsynth/feedback')
+  let {constShaderNode} = require('draw/visualsynth/shader-node')
+  let {loopAccNode} = require('draw/visualsynth/shader-repeat')
+  let {slots:noteSlots,noteRecordNode,notesShaderNode} = require('draw/visualsynth/shader-notes')
+  let {notesAt} = require('player/event-recorder')
 
   let warned = {}
   let warnOnce = (msg) => {
@@ -271,6 +275,56 @@ define(function(require) {
     return functionShaderNode(chain)
   }
   addNodeFunction('pxfn', pxfn)
+
+  // notes{player, {n}->chain, past:4, fold:{a,v}->...}: the chain once per event of another player,
+  // folded (sum by default); n reads that event's fields (n.age etc, shader-notes.js). The events
+  // reach the shader as uniforms whose ASTs are frame functions over one shared snapshot per frame,
+  // so the per frame upload (draw/visualsynth.js) and the hub75 stream carry them unchanged.
+  let notes = (args, e, b, state, evalRecurse) => {
+    let src = args !== undefined && args !== null ? args.value : undefined
+    let playerId = (typeof src === 'function' && src.isVarLookup && !src.hasOwnArgs) ? src._name : evalRecurse(src, e, b)
+    if (typeof playerId !== 'string') {
+      warnOnce(`🟠 notes needs a player, eg notes{p1, {n}->...}`)
+      return implicitInputNode()
+    }
+    let past = evalRecurse(args.past, e, b)
+    if (typeof past !== 'number') { past = 4 }
+    let record = noteRecordNode()
+    let bodyAst = args.value1
+    let body
+    if (isUserFunction(bodyAst)) {
+      let ev = ownEvent(e)
+      body = bodyAst(ev, b, evalParamFrame, {value:record, __functionContext:'notes;'})
+      if (typeof body === 'number') { body = constShaderNode(body) }
+      else if (!isShaderNode(body)) { body = constShaderNode((e2,b2,er2) => bodyAst(ev, b2, er2, {value:record, __functionContext:'notes;'}), body) }
+    } else if (bodyAst !== undefined) {
+      body = paramChain(bodyAst, e, b, evalRecurse)
+      if (!isShaderNode(body)) { body = constShaderNode(bodyAst) }
+    } else {
+      body = passthroughShaderNode()
+    }
+    let combine, accNode
+    if (isUserFunction(args.fold)) {
+      accNode = loopAccNode()
+      let ev = ownEvent(e)
+      combine = args.fold(ev, b, evalParamFrame, {value:accNode, value1:passthroughShaderNode(), __functionContext:'notesfold;'})
+      if (!isShaderNode(combine)) { combine = undefined; accNode = undefined }
+    }
+    let snap = {b: undefined, list: []}
+    let at = (b2) => {
+      if (snap.b !== b2) { snap.b = b2; snap.list = notesAt(playerId, b2, past, noteSlots) }
+      return snap.list
+    }
+    let slotA = (k) => (e2, b2) => { let n = at(b2)[k]; return n ? {x:n.age, y:n.dur, z:n.pitch, w:n.amp} : {x:0, y:0, z:0, w:0} }
+    let slotB = (k) => (e2, b2) => { let n = at(b2)[k]; return n ? {x:n.left, y:n.voice, z:n.pan, w:n.seed} : {x:0, y:0, z:0, w:0} }
+    let uniforms = {
+      header: (e2, b2) => ({x: at(b2).length, y: 0, z: 0, w: 0}),
+      a: Array.from({length: noteSlots}, (_, k) => slotA(k)),
+      b: Array.from({length: noteSlots}, (_, k) => slotB(k)),
+    }
+    return notesShaderNode(body, record, uniforms, combine, accNode)
+  }
+  addNodeFunction('notes', notes)
 
   // Sample a texture at the incoming value's xy. Arg is a url string or a texture source like webcam{}.
   let tex = (args, e, b, state, evalRecurse) => {
@@ -918,6 +972,15 @@ define(function(require) {
   // The arg is a px chain in its own right, resolved as a channels{} arg is, so a bare call takes
   // the incoming value and a chain written out inside it is seeded like any other
   assert(true, pxSource('pxfn{sin}').includes('vec4 v2 = sin(v1);')) // v1 being the pass-through of the parameter
+
+  // notes{}: one loop over 16 slots, a header and two vec4s per slot, fields read off the slot
+  let notesBuilt = buildSource(evalParamEvent(parseExpression('id>>notes{p1, {n}->id*n.age, past:2}'), {idx:0,count:0}))
+  assert(33, notesBuilt.uniforms.length)
+  assert(true, notesBuilt.source.includes('for (int l_i0 = 0; l_i0 < 16; l_i0++) {'))
+  assert(true, notesBuilt.source.includes('vec4(l_na0[l_i0].x)'))
+  assert(pxSource('notes{p1, {n}->id*n.age}'), pxSource('notes{p1, {n}->id*n.age}')) // Deterministic
+  assert({x:0, y:0, z:0, w:0}, evalParamFrame(notesBuilt.uniforms[0].ast, {}, 0)) // No such player: no notes
+  assert(true, pxSource('notes{p1, {n}->id*n.on, fold:{a,v}->max{a,v}}').includes('l_i0 == 0 ?'))
   assert(true, pxSource('pxfn{floor{1/8}>>add{1/2}}').includes('floor(v1 / vec4(0.125))'))
   assert(true, pxSource('pxfn{floor{1/8}+1/2}').includes('floor(v1 / vec4(0.125))')) // expressionHead reaches in too
 

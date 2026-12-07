@@ -1,6 +1,13 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
+?Do want visuals to respond to individual event hits
+ pianoroll function; should scroll other way, and notes should only appear when they start
+  Must work for live players too: notes extend the wrong way???
+  Should mod pitch down so its in range to be visible
+ Want a way to respond to the envelope?
+ Filter which players events you get (eg !p* etc)
+ Verify works for hub75
 dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
  Or generic []{by:512} or something? now replaces with current time in source?
@@ -13,10 +20,6 @@ dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, rev
  px=arc + UV>>rot2{1/4}>>arc should definitely work?
  BUT fx=echo*2>>reverb must also work
  ?? Need function(s) to blend px chains?
-?Do want visuals to respond to individual event hits; how about pk.hash.0 ? Or is follow player and []r@e better? 
- Way to trigger an event from a player?
- ?Want a way to respond to the release phase in expressions, eg apply a pitch change starting when the note is released?
-  must work for live players too
 Do want to allow multiple players from one limut instance to use the hub75 and blend together
 Wavetable filter like filtertable by kilohearts
 ?sdsin/sdsquare/sdsaw/sdtri (may be approximate only)

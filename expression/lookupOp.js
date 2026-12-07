@@ -9,6 +9,7 @@ define(function(require) {
   let playerPre = require('play/player-pre')
   let playerMeter = require('play/player-meter')
   let {isShaderNode,swizzleShaderNode} = require('draw/visualsynth/shader-node')
+  let {noteFieldNode} = require('draw/visualsynth/shader-notes')
 
   // `x.foo{2}` with foo a var function is a call, not a map key lookup, so its result is the answer
   // (the same pipe as `x>>foo{2}`). A bare `x.foo` still falls through to the lookup below, so
@@ -28,6 +29,10 @@ define(function(require) {
   let shaderSwizzle = (l, originalR) => {
     if (!isShaderNode(l)) { return undefined }
     if (typeof originalR !== 'function' || !originalR.isVarLookup || originalR.hasOwnArgs) { return undefined }
+    if (l._noteRecordBox !== undefined) { // notes{}' arg: n.age etc, ahead of the var function check so a field never becomes a call
+      let field = noteFieldNode(l, originalR._name)
+      if (field !== undefined) { return field }
+    }
     let target = vars.get(originalR._name)
     if (typeof target === 'function' && target.isVarFunction) { return undefined }
     return swizzleShaderNode(l, originalR._name)
