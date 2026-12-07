@@ -7,10 +7,18 @@ define(function (require) {
     return m ? m[0].toLowerCase() : undefined
   }
 
-  let entries = () => [...document.querySelectorAll('.info p:not(.sub):not(.subsub)')]
-    .filter(p => p.firstElementChild && p.firstElementChild.tagName === 'CODE' && p.textContent.trim().startsWith(p.firstElementChild.textContent.trim()))
+  let isEntry = (p) => p.firstElementChild && p.firstElementChild.tagName === 'CODE' && p.textContent.trim().startsWith(p.firstElementChild.textContent.trim())
+
+  let entries = (selector) => [...document.querySelectorAll(selector)]
+    .filter(isEntry)
     .map(p => ({ p, name: entryName(p.firstElementChild.textContent) }))
     .filter(e => e.name)
+
+  let parentEntry = (p) => {
+    for (let s = p.previousElementSibling; s; s = s.previousElementSibling) {
+      if (s.tagName === 'P' && !s.matches('.sub, .subsub')) { return s }
+    }
+  }
 
   let sectionTitle = (p) => {
     let div = p.closest('div[id^=accordion-]')
@@ -30,9 +38,20 @@ define(function (require) {
   consoleOut.addCommand('man', (args) => {
     let name = (args[0] || '').toLowerCase()
     if (!name) { consoleOut('Usage: man <name>, eg man fog'); return }
-    let all = entries()
+    let all = entries('.info p:not(.sub):not(.subsub)')
     let found = all.filter(e => e.name === name)
     if (found.length > 0) { found.forEach(e => show(e.p)); return }
+    let subs = entries('.info p.sub').filter(e => e.name === name)
+    if (subs.length > 0) {
+      let maxShown = 4
+      subs.slice(0, maxShown).forEach(e => {
+        let parent = parentEntry(e.p)
+        let parentCode = parent && isEntry(parent) ? ' ' + entryName(parent.firstElementChild.textContent) : ''
+        consoleOut('[' + sectionTitle(e.p) + parentCode + ']\n' + e.p.textContent.trim())
+      })
+      if (subs.length > maxShown) { consoleOut(`...and ${subs.length - maxShown} more`) }
+      return
+    }
     consoleOut(`No docs for '${name}'`)
     let similar = [...new Set(all.map(e => e.name).filter(n => n.includes(name)))].slice(0, 10)
     if (similar.length > 0) { consoleOut('See: ' + similar.join(', ')) }
