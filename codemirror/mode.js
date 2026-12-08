@@ -5,7 +5,7 @@
 //   keyword   - set / preset / include / follow / gp / section
 //   property  - parameter / field names (`name=`, or `name:` inside a { } map)
 //   pattern   - the pattern literal of a player line (the note/sample/drum sequence),
-//               but not the pattern operators (crop, loop, once, now, on/to sx, +, *) or their arguments
+//               but not the pattern operators (crop, loop, once, now, on/to sx or N, +, *) or their arguments
 // See index.html for the DSL reference; colours are the classes defined in codemirror.css.
 
 (function(mod) {
@@ -80,7 +80,11 @@ CodeMirror.defineMode("limut", function() {
       var opKw = stream.match(/^(on|to|once|now)(?=\s|,|$)/i);
       if (opKw) { state.patExpect = /^(on|to)$/i.test(opKw[0]) ? "anchor" : "operator"; return "identifier"; }
     }
-    if (state.patExpect == "anchor") { state.patExpect = "operator"; stream.match(/^[^\s,]+/); return "identifier"; }
+    if (state.patExpect == "anchor") { // `sx`/`section`, or a beat period `on 8`
+      state.patExpect = "operator";
+      var anchor = stream.match(/^[^\s,]+/);
+      return /^[\d.\/]+$/.test(anchor[0]) ? "number" : "identifier";
+    }
     var kw = stream.match(/^(crop|loop|follow|now)\b/i);
     if (kw) { state.patExpect = /^now$/i.test(kw[0]) ? "literal" : "expression"; return "identifier"; }
     if (state.patExpect == "operator") {
@@ -274,6 +278,12 @@ if (typeof window !== 'undefined' && (new URLSearchParams(window.location.search
   assert(['01'], tokensOfStyle("p play now 01 once", "pattern"));
   assert(['on','23'], tokensOfStyle("p play on + 23", "pattern")); // A literal `on` is a pattern
   assert(['`01 on sx`'], tokensOfStyle("p play `01 on sx`", "pattern"));
+  assert(['[012]'], tokensOfStyle("p1 ping [012] on 8, oct-=1", "pattern"));
+  assert(['ping','on'], tokensOfStyle("p1 ping [012] on 8, oct-=1", "identifier"));
+  assert(['8','1'], tokensOfStyle("p1 ping [012] on 8, oct-=1", "number"));
+  assert(['xxn'], tokensOfStyle("p perc xxn to 4 loop 2", "pattern"));
+  assert(['perc','to','loop'], tokensOfStyle("p perc xxn to 4 loop 2", "identifier"));
+  assert(['4','2'], tokensOfStyle("p perc xxn to 4 loop 2", "number"));
 
   console.log('Editor mode tests complete');
 }
