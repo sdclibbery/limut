@@ -2,13 +2,8 @@
 =================================================================================================================================
 =================================================================================================================================
 ?Do want visuals to respond to individual event hits
- Want easy way to normalise output by number of playing events? Or not?
- pianoroll function; should scroll other way, and notes should only appear when they start
-  Must work for live players too: notes extend the wrong way???
-  Should mod pitch down so its in range to be visible
- Want a way to respond to the envelope?
- Filter which players events you get (eg !p* etc)
- Verify works for hub75
+ ?Filter which players events you get (eg !p* etc)
+Verify notes{} works for hub75
 dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 ?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
  Or generic []{by:512} or something? now replaces with current time in source?

@@ -6299,3 +6299,11 @@ section foo {
 }, length=16
 
 
+// p perc x-s-
+// p acid 02_<798.>, add=[0,1]tx4
+// p blues keyboard
+// v visualsynth, px=notes{'p', {n}->sdcircle{in:id-{x:n.seed*2-1, y:n.pitch/80-1/2}, r:n.age/2}>>sdstroke{w:1/100}*max{1-n.age/2,0}>>pal{0,{labh:n.pitch/24}}, past:2,  fold:{a,v}->max{a,v}}
+// v visualsynth, px=pianoroll{p}
+// v visualsynth, px=id/4>>(kal2*0.6)^4>>min{1}>>bands{p}*p.level^0.7*2>>mix{uv*0.992>>pxprev,0.9}
+
+
