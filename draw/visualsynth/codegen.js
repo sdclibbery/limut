@@ -239,6 +239,13 @@ define(function(require) {
       }
       return name
     }
+    // One uniform array; each element is still its own entry in ctx.uniforms, named base[k]
+    ctx.addUniformArray = (asts) => {
+      let base = 'u_vsa' + ctx.uniforms.length
+      let callTree = getCallTree()
+      asts.forEach((ast, k) => ctx.uniforms.push({name: `${base}[${k}]`, ast: ast, callTree: callTree, array: base, length: asts.length}))
+      return base
+    }
     // Two declarations whose bodies say the same thing are one declaration. The match is on a
     // canonical form with the declaration's own name and locals renumbered in order of appearance.
     // Everything meaningful outside the body is left as is, which makes the match safe:
@@ -304,7 +311,7 @@ define(function(require) {
 precision highp float;
 ${sampler3d ? 'precision highp sampler3D;\n' : ''}in vec2 fragCoord;
 ${records ? 'layout(location = 0) out vec4 fragColor;\nlayout(location = 1) out vec4 fragRecord;\nvec4 l_rec = vec4(0.0);' : 'out vec4 fragColor;'}
-${ctx.uniforms.map(u => `uniform vec4 ${u.name};`).join('\n')}
+${ctx.uniforms.filter(u => u.array === undefined || u.name === `${u.array}[0]`).map(u => u.array === undefined ? `uniform vec4 ${u.name};` : `uniform vec4 ${u.array}[${u.length}];`).join('\n')}
 ${ctx.textures.map((t,i) => `uniform ${t.sampler} u_vstex${i};\nuniform vec2 u_vsex${i};`).join('\n')}
 ${globalSeed ? `vec4 ${ctx.rootInput};\n` : ''}${ctx.functions.map(f => f.source).join('\n')}
 void main() {
@@ -346,6 +353,11 @@ void main() {
   assert(true, built.source.includes('fragColor = v2;'))
   assert(true, built.source.includes('uniform vec4 u_vs0;'))
   assert(true, built.source.includes('uniform sampler2D u_vstex0;'))
+  // A uniform array is one declaration, but each element is its own named slot, in order
+  let arrBuilt = buildSource(makeShaderNode((input, ctx) =>
+    ctx.addStatement(`${ctx.addUniform(ast)} + ${ctx.addUniformArray([() => 1, () => 2])}[1] + ${ctx.addUniform(() => 3)}`)))
+  assert(['u_vs0', 'u_vsa1[0]', 'u_vsa1[1]', 'u_vs3'], arrBuilt.uniforms.map(u => u.name))
+  assert(true, arrBuilt.source.includes('uniform vec4 u_vs0;\nuniform vec4 u_vsa1[2];\nuniform vec4 u_vs3;\n'))
   // Raw shader: the px chain is the whole shader, no common processing
   assert(false, built.source.includes('preprocess'))
   assert(false, built.source.includes('postprocess'))

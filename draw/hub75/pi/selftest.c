@@ -257,6 +257,12 @@ static void test_glsl(void) {
     /* A name that merely starts with u_vs is not a slot. */
     ck("ignores lookalike names",
        glsl_declared_uniforms("uniform vec4 u_vsX;\n", names, 8) == 0);
+    /* notes{} slots, exactly as draw/visualsynth/codegen.js emits them: expanded in order */
+    n = glsl_declared_uniforms("uniform vec4 u_vs0;\nuniform vec4 u_vsa1[2];\nuniform vec4 u_vs3;\n", names, 8);
+    ck("expands a slot array in place", n == 4 && !strcmp(names[1], "u_vsa1[0]") && !strcmp(names[2], "u_vsa1[1]")
+       && !strcmp(names[3], "u_vs3"));
+    ck("a slot array past the limit is rejected", glsl_declared_uniforms("uniform vec4 u_vsa0[9];\n", names, 8) == -1);
+    ck("an array of a scalar slot name is not a slot", glsl_declared_uniforms("uniform vec4 u_vs0[2];\n", names, 8) == 0);
     /* pxrec's second output, exactly as draw/visualsynth/codegen.js emits it */
     ck("finds a location 1 output",
        glsl_records("layout(location = 0) out vec4 fragColor;\nlayout(location = 1) out vec4 fragRecord;\n") == 1);

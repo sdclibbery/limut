@@ -118,14 +118,18 @@ define(function(require) {
     return prune(ring, b, past)
   }
 
-  // playerId may be a matcher as in set ('p*', '!p*'); self, the watching player, is never matched
+  // playerId may be a matcher as in set ('p*', '!p*'). A matcher only matches audio players: a
+  // visual's events (including the watching player's own) are not notes.
   let notesAt = (playerId, b, past, max, self) => {
     if (typeof playerId !== 'string') { return [] }
     let id = playerId.toLowerCase()
     let records
     if (players.isMatcher(id)) {
       records = []
-      players.matchIds(id).forEach(m => { if (m !== self) { records.push(...ringRecords(m, b, past)) } })
+      players.matchIds(id).forEach(m => {
+        let player = players.getById(m)
+        if (m !== self && !(player && player.visual)) { records.push(...ringRecords(m, b, past)) }
+      })
     } else {
       records = ringRecords(id, b, past)
     }
@@ -186,7 +190,7 @@ define(function(require) {
   assert(-1, v.age)
   assert(2, v.left)
 
-  // Matchers merge every matched player's events, newest max, sorted by start; self is skipped
+  // Matchers merge every matched player's events, newest max, sorted by start; self and visuals are skipped
   let savedInstances = players.instances
   let savedRings = new Map(rings)
   rings.clear()
@@ -195,12 +199,14 @@ define(function(require) {
     p2: {events: [ev(1, 1.5), ev(2, 2.5)]},
     q1: {events: [ev(3, 3.5)]},
     v1: {events: [ev(4, 4.5)]},
+    v2: {visual: true, events: [ev(5, 5.5)]},
   }
   assert([10, 12, 14], notesAt('p*', 12, 4, 16).map(n => 12 - n.age))
   assert([12, 14], notesAt('p*', 12, 4, 2).map(n => 12 - n.age))
   assert([16], notesAt('!p*', 12, 4, 16, 'v1').map(n => 12 - n.age))
   assert(5, notesAt('*', 12, 4, 16).length)
   assert(4, notesAt('*', 12, 4, 16, 'v1').length)
+  assert(1, notesAt('v2', 12, 4, 16).length) // A visual named outright still counts
   players.instances = savedInstances
   rings.clear()
   savedRings.forEach((v, k) => rings.set(k, v))

@@ -75,7 +75,25 @@ int glsl_declared_uniforms(const char *frag, char names[][32], int max) {
         if (!q) continue;
         q = ident(skip_ws(q), name, sizeof name);
         if (!q) continue;
-        if (*skip_ws(q) != ';') continue;
+        q = skip_ws(q);
+        if (*q == '[') {
+            /* `u_vsa<digits>[N]`: N slots named base[0]..base[N-1], as notes{} declares them */
+            int len = 0, k;
+            q = skip_ws(q + 1);
+            if (*q < '0' || *q > '9') continue;
+            while (*q >= '0' && *q <= '9') { len = len * 10 + (*q - '0'); if (len > max) return -1; q++; }
+            q = skip_ws(q);
+            if (*q != ']') continue;
+            if (*skip_ws(q + 1) != ';') continue;
+            if (!is_vs_name(name, "u_vsa")) continue;
+            for (k = 0; k < len; k++) {
+                if (count >= max) return -1;
+                snprintf(names[count], 32, "%s[%d]", name, k);
+                count++;
+            }
+            continue;
+        }
+        if (*q != ';') continue;
         if (!is_vs_name(name, "u_vs")) continue;
         if (count >= max) return -1;
         snprintf(names[count], 32, "%s", name);

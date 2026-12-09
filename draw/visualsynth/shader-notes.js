@@ -2,7 +2,8 @@
 define(function(require) {
   let {makeShaderNode} = require('draw/visualsynth/shader-node')
 
-  // notes{}: a loop over another player's events, each a slot of two vec4 uniforms. The body runs
+  // notes{}: a loop over another player's events, each a slot of two vec4 uniforms, held in two
+  // uniform arrays (a local array copy of them spills per pixel on Apple GPUs past ~16 slots). The body runs
   // once per event from the same input, and the results fold (sum by default) as parallel{} does.
   // Uniforms rather than a data texture because the hub75 protocol's only per frame channel is the
   // uniform stream. The loop count is fixed (structural) and breaks early on the header's count.
@@ -47,13 +48,10 @@ define(function(require) {
     let accBox = accNode !== undefined ? accNode._loopAccBox : undefined
     return makeShaderNode((input, ctx) => {
       let header = ctx.addUniform(uniforms.header)
-      let as = uniforms.a.map(u => ctx.addUniform(u))
-      let bs = uniforms.b.map(u => ctx.addUniform(u))
+      let arrA = ctx.addUniformArray(uniforms.a)
+      let arrB = ctx.addUniformArray(uniforms.b)
+      let slots = uniforms.a.length
       let i = ctx.loopVar()
-      let arrA = i.replace('l_i', 'l_na')
-      let arrB = i.replace('l_i', 'l_nb')
-      ctx.addRaw(`vec4 ${arrA}[${as.length}] = vec4[${as.length}](${as.join(', ')});`)
-      ctx.addRaw(`vec4 ${arrB}[${bs.length}] = vec4[${bs.length}](${bs.join(', ')});`)
       let total = ctx.addStatement('vec4(0.0)', true) // Folded into each iteration, so fresh
       let saved = Object.assign({}, box)
       let savedAcc = accBox !== undefined ? accBox.name : undefined
@@ -71,7 +69,7 @@ define(function(require) {
             ctx.addRaw(`${total} = ${i} == 0 ? ${term} : ${combine.build(term, ctx)};`)
           }
         })
-        ctx.addRaw(`for (int ${i} = 0; ${i} < ${as.length}; ${i}++) {`)
+        ctx.addRaw(`for (int ${i} = 0; ${i} < ${slots}; ${i}++) {`)
         block.statements.forEach(s => ctx.addRaw('  ' + s))
         ctx.addRaw(`}`)
       } finally {
@@ -102,17 +100,15 @@ define(function(require) {
   let ctx = makeContext()
   let out = notesShaderNode(body, rec, uniforms(2), undefined, undefined).build(ctx.rootInput, ctx)
   assert([
-    'vec4 l_na0[2] = vec4[2](u_vs1, u_vs2);',
-    'vec4 l_nb0[2] = vec4[2](u_vs3, u_vs4);',
     'vec4 v1 = vec4(0.0);',
     'for (int l_i0 = 0; l_i0 < 2; l_i0++) {',
     '  if (float(l_i0) >= u_vs0.x) { break; }',
-    '  vec4 v2 = vec4(l_na0[l_i0].x);',
+    '  vec4 v2 = vec4(u_vsa1[l_i0].x);',
     '  vec4 v3 = f(v0, v2);',
     '  v1 += v3;',
     '}'], ctx.statements)
   assert('v1', out)
-  assert(5, ctx.uniforms.length)
+  assert(['u_vs0', 'u_vsa1[0]', 'u_vsa1[1]', 'u_vsa3[0]', 'u_vsa3[1]'], ctx.uniforms.map(u => u.name))
   assert(undefined, rec._noteRecordBox.a) // Restored afterwards
 
   // A combiner: the first term seeds the total

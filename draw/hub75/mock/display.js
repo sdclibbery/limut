@@ -86,7 +86,10 @@ let checkProgram = (frag, uniforms) => {
   if (!/\bvoid\s+main\s*\(/.test(frag)) { problems.push('no main()') }
   if (!/\bout\s+vec4\s+fragColor\b/.test(frag)) { problems.push('no `out vec4 fragColor` declaration') }
   if (!/\bin\s+vec2\s+fragCoord\b/.test(frag)) { problems.push('no `in vec2 fragCoord` declaration') }
-  let declared = (frag.match(/uniform\s+vec4\s+(u_vs\d+)\s*;/g) || []).map(s => /(u_vs\d+)/.exec(s)[1])
+  let declared = []
+  for (let m of frag.matchAll(/uniform\s+vec4\s+(?:(u_vs\d+)\s*;|(u_vsa\d+)\s*\[\s*(\d+)\s*\]\s*;)/g)) {
+    if (m[1]) { declared.push(m[1]) } else { for (let k = 0; k < +m[3]; k++) { declared.push(`${m[2]}[${k}]`) } }
+  }
   let named = uniforms || []
   if (declared.join(',') !== named.join(',')) {
     problems.push(`uniform list [${named.join(', ')}] does not match the source's [${declared.join(', ')}]`)

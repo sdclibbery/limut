@@ -985,7 +985,8 @@ define(function(require) {
   let notesBuilt = buildSource(evalParamEvent(parseExpression('id>>notes{p1, {n}->id*n.age, past:2}'), {idx:0,count:0}))
   assert(33, notesBuilt.uniforms.length)
   assert(true, notesBuilt.source.includes('for (int l_i0 = 0; l_i0 < 16; l_i0++) {'))
-  assert(true, notesBuilt.source.includes('vec4(l_na0[l_i0].x)'))
+  assert(true, notesBuilt.source.includes('vec4(u_vsa1[l_i0].x)'))
+  assert(true, notesBuilt.source.includes('uniform vec4 u_vsa1[16];'))
   assert(pxSource('notes{p1, {n}->id*n.age}'), pxSource('notes{p1, {n}->id*n.age}')) // Deterministic
   assert({x:0, y:0, z:0, w:0}, evalParamFrame(notesBuilt.uniforms[0].ast, {}, 0)) // No such player: no notes
   assert(true, pxSource('notes{p1, {n}->id*n.on, fold:{a,v}->max{a,v}}').includes('l_i0 == 0 ?'))
