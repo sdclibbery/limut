@@ -6,7 +6,8 @@ define(function(require) {
   // once per event from the same input, and the results fold (sum by default) as parallel{} does.
   // Uniforms rather than a data texture because the hub75 protocol's only per frame channel is the
   // uniform stream. The loop count is fixed (structural) and breaks early on the header's count.
-  let slots = 16
+  let defaultSlots = 16
+  let maxSlots = 64 // WebGL2 only guarantees 224 fragment uniform vectors; each slot takes two
 
   // Field name -> GLSL over the slot's two vec4s. Names avoid the swizzle alphabet.
   let fields = {
@@ -135,7 +136,8 @@ define(function(require) {
   }
 
   return {
-    slots: slots,
+    defaultSlots: defaultSlots,
+    maxSlots: maxSlots,
     fieldNames: fieldNames,
     noteRecordNode: noteRecordNode,
     noteFieldNode: noteFieldNode,

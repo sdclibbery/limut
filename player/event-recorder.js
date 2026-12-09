@@ -91,13 +91,17 @@ define(function(require) {
 
   // The records still worth drawing at beat b: ended no more than `past` beats ago. At most `max`,
   // the most recent starts, sorted by start so slots stay put from frame to frame.
-  let select = (ring, b, past, max) => {
+  let prune = (ring, b, past) => {
     let from = b - past
     ring.records = ring.records.filter(r => r.end > from)
     if (ring.records.length > maxRecords) { ring.records = ring.records.slice(-maxRecords) }
-    let live = ring.records.slice().sort((x, y) => x.start - y.start)
+    return ring.records
+  }
+  let newest = (records, max) => {
+    let live = records.slice().sort((x, y) => x.start - y.start)
     return live.length > max ? live.slice(-max) : live
   }
+  let select = (ring, b, past, max) => newest(prune(ring, b, past), max)
 
   // Per record values relative to b, so absolute beat counts never reach float32 in the shader.
   let view = (r, b) => {
@@ -107,13 +111,25 @@ define(function(require) {
     return {age: age, dur: dur, pitch: r.pitch, amp: r.amp, left: left, voice: r.voice, pan: r.pan, seed: r.seed}
   }
 
-  let notesAt = (playerId, b, past, max) => {
-    if (typeof playerId !== 'string') { return [] }
-    let id = playerId.toLowerCase()
+  let ringRecords = (id, b, past) => {
     let ring = ringFor(id)
     let player = players.getById(id)
     if (player && player.events) { capture(ring, player.events) }
-    return select(ring, b, past, max).map(r => view(r, b))
+    return prune(ring, b, past)
+  }
+
+  // playerId may be a matcher as in set ('p*', '!p*'); self, the watching player, is never matched
+  let notesAt = (playerId, b, past, max, self) => {
+    if (typeof playerId !== 'string') { return [] }
+    let id = playerId.toLowerCase()
+    let records
+    if (players.isMatcher(id)) {
+      records = []
+      players.matchIds(id).forEach(m => { if (m !== self) { records.push(...ringRecords(m, b, past)) } })
+    } else {
+      records = ringRecords(id, b, past)
+    }
+    return newest(records, max).map(r => view(r, b))
   }
 
   // TESTS //
@@ -169,6 +185,25 @@ define(function(require) {
   v = view({start: 13, end: 14, dur: 1, pitch: 60, amp: 1, voice: 0, pan: 0, seed: 0}, 12)
   assert(-1, v.age)
   assert(2, v.left)
+
+  // Matchers merge every matched player's events, newest max, sorted by start; self is skipped
+  let savedInstances = players.instances
+  let savedRings = new Map(rings)
+  rings.clear()
+  players.instances = {
+    p1: {events: [ev(0, 0.5)]},
+    p2: {events: [ev(1, 1.5), ev(2, 2.5)]},
+    q1: {events: [ev(3, 3.5)]},
+    v1: {events: [ev(4, 4.5)]},
+  }
+  assert([10, 12, 14], notesAt('p*', 12, 4, 16).map(n => 12 - n.age))
+  assert([12, 14], notesAt('p*', 12, 4, 2).map(n => 12 - n.age))
+  assert([16], notesAt('!p*', 12, 4, 16, 'v1').map(n => 12 - n.age))
+  assert(5, notesAt('*', 12, 4, 16).length)
+  assert(4, notesAt('*', 12, 4, 16, 'v1').length)
+  players.instances = savedInstances
+  rings.clear()
+  savedRings.forEach((v, k) => rings.set(k, v))
 
   console.log('Event recorder tests complete')
   }

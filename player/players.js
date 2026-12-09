@@ -51,25 +51,32 @@ define(function(require) {
 
   let isMain = o => isReservedBus(o) // Reserved buses; we don't apply wildcards to them
 
+  players.isMatcher = (pattern) => pattern[0] === '!' || pattern.includes('*')
+
+  players.matchIds = (pattern) => {
+    let invert = false
+    let oid = pattern
+    if (pattern[0] === '!') {
+      invert = true
+      oid = pattern.substring(1)
+    }
+    let matches
+    if (oid.includes('*')) {
+      let re = new RegExp('^'+oid.replaceAll('*','.*')+'$')
+      matches = Object.keys(players.instances).filter(id => id.match(re) && !isMain(id))
+    } else {
+      matches = [oid]
+    }
+    if (invert) {
+      matches = Object.keys(players.instances).filter(id => !matches.includes(id) && !isMain(id))
+    }
+    return matches
+  }
+
   players.expandOverrides = () => {
     let newOverrides = {}
     for (let k in players.overrides) {
-      let invert = false
-      let oid = k
-      if (k[0] === '!') {
-        invert = true
-        oid = k.substring(1)
-      }
-      let matches
-      if (oid.includes('*')) {
-        let re = new RegExp('^'+oid.replaceAll('*','.*')+'$')
-        matches = Object.keys(players.instances).filter(id => id.match(re) && !isMain(id))
-      } else {
-        matches = [oid]
-      }
-      if (invert) {
-        matches = Object.keys(players.instances).filter(id => !matches.includes(id) && !isMain(id))
-      }
+      let matches = players.matchIds(k)
       matches.forEach(m => {
         newOverrides[m] = combineOverrides(newOverrides[m] || {}, players.overrides[k])
       })
@@ -121,6 +128,14 @@ define(function(require) {
     testOverrideWildcard(['p1','p2','r1','main'], {'main':{foo:1}}, {main:{foo:1}})
     testOverrideWildcard(['p1','silent'], {'*':{foo:1}}, {p1:{foo:1}}) // silent is a reserved bus, excluded from wildcards
     testOverrideWildcard(['p1','silent'], {'silent':{foo:1}}, {silent:{foo:1}}) // but an explicit override still applies
+
+    players.instances = {p1:{}, p2:{}, q1:{}, main:{}}
+    assert(['p1','p2'], players.matchIds('p*'))
+    assert(['q1'], players.matchIds('!p*'))
+    assert(['x'], players.matchIds('x'))
+    assert(true, players.isMatcher('!p1'))
+    assert(false, players.isMatcher('p1'))
+    players.instances = {}
 
     // stopAll destroys ordinary players, preserves the reserved buses, and cancels any start they
     // hadn't taken yet - otherwise a preserved bus latches the just-cleared overrides on the next beat

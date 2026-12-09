@@ -626,12 +626,12 @@ set rain = {in, amount:1, density:1/2, wind:1/8, speed:1, bright:1, splash:1/4, 
 set notecol = {n} -> pal{{h:n.pitch/12}}
 
 set bandsh = {in, n, range, sharp} -> ((1-abs{in.u-((n.pitch%range)/range)})/2+1/2)^sharp*n.on*notecol{n}
-set bands = {player, range:36, sharp:32, in:id} -> notes{player, {n}->bandsh{in, n, range, sharp}}
+set bands = {player, range:36, sharp:32, max:16, in:id} -> notes{player, {n}->bandsh{in, n, range, sharp}, max:max}
 
 set pianorollh = {in, n, span, ahead, low, high, gap} ->
   clamp{min{
     n.dur/span - abs{in.u - (1 - 2*(ahead + n.age)/span + n.dur/span)},
     (1-gap)/(high-low) - abs{in.v - ((n.pitch-low)/(high-low)*2 - 1 + 1/(high-low))}
   }/fwidth{in.v} + 1/2} * (1/3 + 2/3*n.on) * notecol{n}
-set pianoroll = {player, beats:4, ahead:1, low:36, high:96, gap:1/4, in:id} ->
-  notes{player, {n}->pianorollh{in, n, beats+ahead, ahead, low, high, gap}, past:beats+ahead}
+set pianoroll = {player, beats:4, ahead:1, low:36, high:96, gap:1/4, max:16, in:id} ->
+  notes{player, {n}->pianorollh{in, n, beats+ahead, ahead, low, high, gap}, past:beats+ahead, max:max}
