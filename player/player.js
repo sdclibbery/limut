@@ -124,6 +124,9 @@ define((require) => {
     return copies.flatMap(e => processDelayAndStutter(e, depth + 1))
   }
 
+  // _type is a listing category, with an include's name appended for its presets ('visual dmx')
+  let isVisualType = (factory) => typeof factory._type === 'string' && factory._type.split(' ')[0] === 'visual'
+
   let playerNumber = 0
   let player = (playerId, playerType, patternStr, paramsStr, linenum) => {
     if (!patternStr) { patternStr = '' } // Default pattern is applied in the standard player, so an absent pattern is distinguishable there
@@ -140,7 +143,7 @@ define((require) => {
       player.id = playerId
       player.type = playerType
       player.baseType = playerFactory._base || playerType.toLowerCase()
-      player.visual = playerFactory._type === 'visual'
+      player.visual = isVisualType(playerFactory)
       player.keepState = {}
       return player
     }
@@ -151,7 +154,7 @@ define((require) => {
       _num: playerNumber,
       type: playerType,
       baseType: playerFactory._base || playerType.toLowerCase(),
-      visual: playerFactory._type === 'visual',
+      visual: isVisualType(playerFactory),
       keepState: {},
       _fx: transferFxChain,
       events: transferEvents,

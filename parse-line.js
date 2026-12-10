@@ -717,7 +717,15 @@ define((require) => {
   assert('myvs2', players.instances.vs.type)
   assert('visualsynth', players.instances.vs.baseType)
   assert('function', typeof players.instances.vs.destroy)
+  assert(true, players.instances.vs.visual)
   delete players.instances.vs
+  // A preset from an include gets the file in its _type category, and is still visual
+  parseLine('preset myvs3 visualsynth', 0, undefined, undefined, 'lib/myinc.limut')
+  assert('visual lib/myinc', playerTypes.myvs3._type)
+  parseLine('vs myvs3')
+  assert(true, players.instances.vs.visual)
+  delete players.instances.vs
+  delete playerTypes.myvs3
   delete playerTypes.myvs2
   delete playerTypes.myvs
   parseLine('pl play 0')

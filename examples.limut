@@ -6307,3 +6307,47 @@ section foo {
 // v visualsynth, px=id/4>>(kal2*0.6)^4>>min{1}>>bands{p}*p.level^0.7*2>>mix{uv*0.992>>pxprev,0.9}
 
 
+// Iron Throat
+include 'personal/everything.limut'
+dw dmxwash, channel=(1,8,15,22), fore={h:this.hue+0.1*l.addc.0+0.01*l.value,v:main.level/3+l.level*tg/2}, hue=-0.6
+v hub75, px=set{u:uv.u*(2-4.7*pk.level)}>>arc{flicker:3*l.level}>>pal{0,{h:-0.4+0.42*a.cutoff.0,v:1/2*l.level+a.level},smooth{main.pulse,16}*2}*3/2^2
+w visualsynth, px=jpeg{mul{1-[pk.level /16:!1,0]e@s}>>tex{webcam{['5mp':24,'2mp':8]tx}}*(uv.u>4/3??0?:1),main.pulse,t:[]r1/4@f*99, main.level/2}
+set bpm=137
+set scale='phrygian'
+set root=2
+set main fx=limiter>>stanh{2}
+set p* delay|=[():30,[1,3]r/4:2]tx
+// pk bd909 0..., attack, fx=stanh{2}, tune, decay
+// phh h909 ..0o., fx=stanh
+// ph h909 0v0vv0o0, swing=52, vel=1/2+[]n/3, fx=stanh{2}*+3db, pan=1/3
+// pr rs909 ..0.4 crop 16, swing=54, fx=stanh>>fuzz{2/3}*3/2, pan=-1/3
+// bs sub ..0-3, fx=stanh
+a reese 07.-7..071.........-7, fx=fuzz>>mix{pingpong,1/6}*+3db, swing=54, envelope='simple', att=0, rel=1/2, cutoff=1/2+[]l8^2
+l vox avw2, fx>>=stanh>>fuzz{2/3+this.vel/3}*+1db, oct-=1, addc=avw2.bend*7+this.press*2, att=0, vel-=a.pulse.0
+section build {
+	set !p* add+=-1
+	set (pk,pr,phh) vel=0
+  set bpm=136+sx.rise*6
+  set ph pattern=`.0`, fx>>=mix{pingpong}
+  l ethereal avw2, fx=fuzz*tg>>mix{airverb,2/3}*+3db, addc=avw2.bend*7+this.press*2, addc+=wow
+  set a vel*=+9db
+  set p* hpf=1800*sx.rise^6
+	xko bd909 320.0 on sx, attack, fx=stanh{2}, tune, decay
+  xo oxy (049) on sx, fx=airverb, dur=4, envelope='simple'
+  xfill sd909, vel=sx.rise^4, room=1/8, fx=shifter{3/4}>>fuzz{1/4}*3, tone=0
+  xt blare (049) to sx once, dur=4, envelope='simple', att=4, rel=0, fx>>=mix{airverb}
+}, next=alt
+section alt {
+	set !p* add+=[1,2,1,4]tx16
+	xh play80s (Oux) on sx once, fx>>=mix{airverb}, rate=1/3
+	set pk pattern=`0...-2. crop 16`, swing=52
+  xp play80s ..(O*=)., rate=2/3, vel=1
+  set a vel=0
+  set l fx>>=tg*+4db>>mix{shifter{2}*-5db>>pingpong{3/4}}
+  xd darkpad 0060708 crop 14 + 94, fx=fuzz>>mix{airverb}*+3db, oct+=0, envelope='perc', dur=1/2
+  xt blare (049) to sx once, dur=4, envelope='simple', att=4, rel=0, fx>>=mix{airverb}
+	bt techbass, cutoff=slider{}, vel=ducka{pk.pre}
+  set dw hue=-0.15
+}, length=64
+
+
