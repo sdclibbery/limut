@@ -16,6 +16,7 @@ define((require) => {
   let {applyOverrides,applyOverridesInPlace} = require('player/override-params')
   let {clearCallTree} = require('player/callstack')
   let consoleOut = require('console')
+  let {xmur3} = require('functions/rand')
 
   let swingPushAt = (count, swingPercent, swingPeriod) => {
     let swingBeatFraction = (count % (swingPeriod*2)) / (swingPeriod*2)
@@ -39,6 +40,45 @@ define((require) => {
     event._time += swingBeatPushAtStart * beat.duration
     event.count += swingBeatPushAtStart
     event.dur += swingBeatPushAtEnd - swingBeatPushAtStart
+  }
+
+  let hashUnit = (seed, stream, x) => xmur3(xmur3(xmur3(seed) + stream) + x) / 4294967296
+  let stringSeed = (s) => {
+    let h = 0
+    for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 2654435761) }
+    return h >>> 0
+  }
+  // Value noise octaves at 1..16 beats approximate 1/f. Each octave's variance is (1/3)*(26/35) for
+  // smoothstep-interpolated uniform knots, so five sum to 26/21.
+  let humanDrift = (seed, count) => {
+    let sum = 0
+    for (let k = 0; k < 5; k++) {
+      let x = count / (1 << k) + k*0.37
+      let i = Math.floor(x)
+      let f = x - i
+      let s = f*f*(3-2*f)
+      let a = hashUnit(seed, k, i)*2-1
+      let b = hashUnit(seed, k, i+1)*2-1
+      sum += a + (b-a)*s
+    }
+    return sum / Math.sqrt(26/21)
+  }
+  let humanJitter = (seed, count) => // Sum of three uniforms in -1..1: unit variance, near Gaussian
+    hashUnit(seed, 5, count)*2 + hashUnit(seed, 6, count)*2 + hashUnit(seed, 7, count)*2 - 3
+  let humanOffset = (seed, count) => {
+    let z = Math.sqrt(0.7)*humanDrift(seed, count) + Math.sqrt(0.3)*humanJitter(seed, count)
+    return Math.min(Math.max(z, -2.5), 2.5)
+  }
+
+  let applyHuman = (event, beat, playerId) => {
+    let hp = evalParamFrame(event.human, event, event.count)
+    let amount = mainParam(hp, 0)
+    if (!amount) { return }
+    let seed = subParam(hp, 'seed', undefined)
+    seed = seed === undefined ? stringSeed(String(playerId)) : seed
+    let push = Math.max(amount*0.01*humanOffset(seed, event.count) / beat.duration, -0.05) // Early limit stays inside the metronome's 0.1 beat lookahead
+    event._time += push * beat.duration
+    event.count += push
   }
 
   let applyQuantise = (event, beat) => {
@@ -262,6 +302,7 @@ define((require) => {
       events = events.flatMap(e => processDelayAndStutter(e, 0))
       events.forEach(e => applyQuantise(e, e.beat))
       events.forEach(e => applySwing(e, e.beat))
+      events.forEach(e => applyHuman(e, e.beat, player.id))
       events.forEach(e => e.player = player.id)
       return events
     }
@@ -387,6 +428,51 @@ define((require) => {
   assert([0,3/8,3/4,7/8], es.map(e => e._time))
   assert([0,3/8,3/4,7/8], es.map(e => e.count))
   assert([3/8,3/8,1/8,1/8], es.map(e => e.dur))
+
+  let humanOffsets = (id, params, beats) => {
+    let hp = player(id, 'play', '-', params)
+    let os = []
+    for (let b = 0; b < beats; b++) {
+      hp.getEventsForBeat({time:b, count:b, duration:1}).forEach((e,i) => os.push(e._time - b - i*e.dur))
+    }
+    return os
+  }
+  let sd = (xs) => { let m = xs.reduce((a,x)=>a+x,0)/xs.length; return Math.sqrt(xs.reduce((a,x)=>a+(x-m)*(x-m),0)/xs.length) }
+  let lag1 = (xs) => { let m = xs.reduce((a,x)=>a+x,0)/xs.length; let n=0, d=0; for (let i=0;i<xs.length;i++) { d+=(xs[i]-m)*(xs[i]-m); if (i>0) n+=(xs[i]-m)*(xs[i-1]-m) } return n/d }
+
+  es = player('p', 'play', '-', 'dur=1/4, human=0').getEventsForBeat({time:0, count:0, duration:1})
+  assert([0,1/4,1/2,3/4], es.map(e => e._time))
+
+  let hos = humanOffsets('p', 'dur=1/4, human=1', 500)
+  assert(true, hos.every(o => Math.abs(o) <= 0.025+1e-9), 'human offsets within 2.5 sigma')
+  assert(true, sd(hos) > 0.007 && sd(hos) < 0.013, 'human sd near 10ms '+sd(hos))
+  assert(true, lag1(hos) > 0.3, 'human offsets correlated '+lag1(hos))
+  es = player('p', 'play', '-', 'dur=1/4, human=1').getEventsForBeat({time:0, count:0, duration:1})
+  assert(true, es.every((e,i) => Math.abs((e.count - i/4) - (e._time - i/4)) < 1e-9), 'human moves count with time')
+
+  hos = humanOffsets('p', 'dur=1/4, human=10', 200)
+  assert(true, hos.every(o => o >= -0.05-1e-9) && hos.some(o => o < -0.0499), 'human early clamp')
+
+  assert(humanOffsets('p1', 'dur=1/4, human={1,seed:3}', 8), humanOffsets('p2', 'dur=1/4, human={1,seed:3}', 8))
+  assertNotSame([humanOffsets('p1', 'dur=1/4, human=1', 1)[0], humanOffsets('p2', 'dur=1/4, human=1', 1)[0]])
+
+  let beat0 = {time:0, count:0, duration:1}
+  let hd = player('p', 'play', 'x', 'dur=1, delay=1/2, human={1,seed:3}').getEventsForBeat(beat0)[0]
+  let hplain = player('p', 'play', 'xx', 'dur=1/2, human={1,seed:3}').getEventsForBeat(beat0)[1]
+  assert(hplain._time, hd._time, 'human offset follows the delayed count')
+  assert(hplain.count, hd.count)
+  assert(true, Math.abs(hd._time - 1/2) > 0 && Math.abs(hd._time - 1/2) <= 0.025, 'human moves delayed event')
+
+  let sw = player('p', 'play', '-', 'dur=1/4, swing=75').getEventsForBeat(beat0)
+  let hsw = player('p', 'play', '-', 'dur=1/4, swing=75, human={1,seed:3}').getEventsForBeat(beat0)
+  assert(sw.map(e => e.dur), hsw.map(e => e.dur), 'human keeps swung durations')
+  assert(true, hsw.every((e,i) => Math.abs(e._time - sw[i]._time) <= 0.025) && hsw.some((e,i) => e._time !== sw[i]._time), 'human moves swung events a little')
+  let hswAt = player('p', 'play', 'xxxxxxxx', 'dur=1/8, human={1,seed:3}').getEventsForBeat(beat0)[3]
+  assert(hswAt._time, hsw[1]._time, 'human offset follows the swung count')
+
+  es = player('p', 'play', '(047)', 'dur=1, human=1').getEventsForBeat({time:0, count:0, duration:1})
+  assert(3, es.length)
+  assert(true, es[0]._time !== 0 && es.every(e => e._time === es[0]._time), 'human chord voices move together')
 
   p = player('p', 'test', 'x(op)', 'dur=1/2, vel=1')
   p.play(p.getEventsForBeat({time:0, count:0, duration:1}))

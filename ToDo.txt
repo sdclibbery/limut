@@ -1,9 +1,8 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
+human param that pushes event timing off slightly
 dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
-?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
- Or generic []{by:512} or something? now replaces with current time in source?
 ?arc perf: Still have on beat problem with short dur; Undo the chord thing, and look at better ways of triggering the synth instead
  !very slow on any arc shader change on the pi
  Compile shaders in the background on the Pi
@@ -26,6 +25,8 @@ grain should have offset param, would allow more interesting effects; granular d
 Multiband effect that does spectral side chain ducking (buildable now from multibandbp+follower, like vocoder)
  Eg I have a lead that sometimes can't be heard over an arp. I want to duck the arp spectrally based on the lead
 !dbd is weak?
+?set bpm can have target time? eg set bpm={140,by;1000}; takes a linear step towards the target every beat
+ Or generic []{by:512} or something? now replaces with current time in source?
 ? Chebyshev shaper
 ?Thing like mix but puts dry on left and wet on right; eg for phaser
 !tts{} does not repeat, so its not useful in fx chain. Want to either trigger it, or set a repeat interval
