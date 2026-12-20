@@ -117,6 +117,10 @@ set ducka = {key, depth:1, sens:1, att:2ms, rel:1/4} ->
   gain{1 - (key >> peakfollower{att, rel:rel} >> gain{10*sens} >> shaper{{x}->x, oversample:'none'}
     >> gain{depth} >> shaper{{x}->x, oversample:'none'})}
 
+// Dry plus chain, with chain ducked by the dry signal.
+set dryduck = {chain, depth:1, sens:4, att:2ms, rel:30ms} ->
+  let{dryduckkey} >> {dry, chain >> ducka{dryduckkey, depth:depth, sens:sens, att:att, rel:rel}}
+
 // Split into count log-spaced bands from 20Hz to 20kHz, run each through chain{i, centre}, and
 // sum. Bands are differences of lowpasses (top band is input minus lowpass), so adjacent bands
 // share a filter and cancel exactly: uniform processing is fully transparent at any filter slope.

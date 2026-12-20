@@ -1,8 +1,6 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
-avw2 midi: play held low note, then play and release high note, wrong note gets released
- ! Test keyboard player with vox
 dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
 ?arc perf: Still have on beat problem with short dur; Undo the chord thing, and look at better ways of triggering the synth instead
  !very slow on any arc shader change on the pi
