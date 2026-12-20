@@ -13,6 +13,9 @@ define(function (require) {
     let steps = 24
     let startCents = 1200 * Math.log2(baseFreq / refFreq)
     let endCents = 1200 * Math.log2(targetFreq / refFreq)
+    // A glide supersedes any still in progress: two interleaved ramp sets on one param scramble it
+    if (audioParam.cancelAndHoldAtTime) { audioParam.cancelAndHoldAtTime(startTime) }
+    else if (audioParam.cancelScheduledValues) { audioParam.cancelScheduledValues(startTime) }
     audioParam.setValueAtTime(startCents, startTime)
     for (let i = 1; i <= steps; i++) {
       let lerp = i/steps
@@ -109,6 +112,8 @@ define(function (require) {
     // Looked up once per event and shared by that event's other pitchEffects calls (fm ops,
     // multiwave oscillators)
     let {bases, id} = baseEventsFor(params)
+    params._glideId = id
+    params._glideBack = () => glideBack(params, system.audio.currentTime)
     if (bases.length === 0 || !params.freq) { return }
 
     let lastBase = bases.reduce((a,b) => (a.endTime >= b.endTime ? a : b))
@@ -125,6 +130,24 @@ define(function (require) {
       base._pitchAudioParams.forEach(baseAp => {
         scheduleGlide(baseAp, params._time, glideDur, base.freq, params.freq, base.freq, glideCurve)
       })
+    })
+  }
+
+  // Live notes only (player/live-notes.js): mono synth last note priority. Releasing the key the held
+  // voices glided to takes them back to the most recent key still held.
+  let glideBack = (released, now) => {
+    let events = released._player && released._player.events
+    if (!events) { return }
+    let held = events.filter(e => !e._stopping && e !== released && e.voice === released.voice && e._pitchAudioParams)
+    if (held.length === 0) { return }
+    let target = held.reduce((a,b) => (b._time > a._time ? b : a))
+    if (!released.freq || !target.freq) { return }
+    let glideDur = evalMainParamEvent(released, 'glide', 0, 'b') * metronome.beatDuration()
+    let glideCurve = evalSubParamEvent(released, 'glide', 'curve', 1)
+    held.forEach(base => {
+      if (base._glidedTo === undefined || base._glidedTo !== released._glideId || !base.freq) { return }
+      base._glidedTo = target._glideId
+      base._pitchAudioParams.forEach(ap => scheduleGlide(ap, now, glideDur, released.freq, target.freq, base.freq, glideCurve))
     })
   }
 
@@ -184,6 +207,55 @@ define(function (require) {
     let third = ev(300, 3) // The one entry lookup cache must not pin the previous generation either
     pitchEffects(mockAp(), third)
     assert(false, referencesAnEvent(third, [first, second]), 'nor to any earlier event')
+
+    { // Live notes: releasing the newest held key glides the held voices back
+      let livePlayer = {events: []}
+      let recAp = () => { let ap = {pts: [], cancels: []}
+        ap.cancelAndHoldAtTime = (t) => ap.cancels.push(t)
+        ap.setValueAtTime = (v) => ap.pts.push(v)
+        ap.linearRampToValueAtTime = (v) => ap.pts.push(v)
+        return ap }
+      let key = (freq, time) => {
+        let e = {freq: freq, endTime: 1e6, voice: 0, _time: time, _player: livePlayer, glide: 1/4}
+        livePlayer.events.push(e)
+        let ap = recAp()
+        pitchEffects(ap, e)
+        return {e: e, ap: ap}
+      }
+      let release = (k, now) => { k.e._stopping = true; glideBack(k.e, now) }
+      let near = (x, y) => Math.abs(x - y) < 1e-6
+      let last = (ap) => ap.pts[ap.pts.length-1]
+
+      let low = key(100, 1)
+      let high = key(200, 2)
+      assert(true, near(1200, last(low.ap)), 'the held low voice glides up to the high key')
+      assert(2, low.ap.cancels[0], 'superseding whatever was scheduled from the glide start')
+      assert('function', typeof high.e._glideBack)
+      assert(false, referencesAnEvent(low.e, [high.e]) || referencesAnEvent(high.e, [low.e]), 'still no event references another')
+      low.ap.pts = []
+      high.ap.pts = []
+      release(high, 5)
+      assert(true, near(1200, low.ap.pts[0]) && near(0, last(low.ap)), 'releasing the high key glides the low voice back to its own pitch')
+      assert(5, low.ap.cancels[1], 'starting at the release')
+      assert(0, high.ap.pts.length, 'the released voice keeps its pitch')
+
+      let high2 = key(200, 6) // Release the older key while a newer is held: no pitch change
+      low.ap.pts = []
+      high2.ap.pts = []
+      release(low, 7)
+      assert(0, low.ap.pts.length + high2.ap.pts.length, 'releasing an older key moves nothing')
+      release(high2, 8)
+
+      livePlayer.events = []
+      let a = key(100, 10), b = key(150, 11), c = key(300, 12)
+      a.ap.pts = []; b.ap.pts = []
+      release(c, 13)
+      assert(true, near(1200*Math.log2(150/100), last(a.ap)), 'with three held, the oldest glides to the middle key')
+      assert(true, near(0, last(b.ap)), 'and the middle key back to its own pitch')
+      b.ap.pts = []
+      release(b, 14)
+      assert(true, near(0, last(a.ap)), 'then releasing the middle key returns the oldest to its own pitch')
+    }
 
     console.log('Pitch effects tests complete')
   }

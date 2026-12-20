@@ -6351,3 +6351,7 @@ section alt {
 }, length=64
 
 
+p play x-o-, human=slider{0.445}*2
+k pick 07496 crop 15 + 8, human=slider{0.517}*2, oct-=1, vel/=2
+
+

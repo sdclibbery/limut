@@ -11,14 +11,18 @@ define(function(require) {
   let releaseNotes = (player, match) => {
     let events = player.events
     if (!events) { return }
+    let released = []
     for (let k in events) {
       let e = events[k]
       // Skip voices already releasing, else re-triggering _noteOff jumps the gain back up (click) and races the original destroy timeout
       if (!!e._noteOff && !e._stopping && (match === undefined || match(e))) {
         e._noteOff()
         e._stopping = true
+        released.push(e)
       }
     }
+    // Only once every match is stopping, so a chord voice from the same key is never a glide target
+    released.forEach(e => { if (e._glideBack) { e._glideBack() } })
   }
 
   // Nothing left sounding, so the player's device listener can go
@@ -52,6 +56,17 @@ define(function(require) {
   releaseNotes(player)
   assert(undefined, noEnvelope._stopping)
   assert(false, allStopped(player))
+
+  { // Glide back runs after every matching voice is releasing
+    let x = ev(5), y = ev(5)
+    let seen = []
+    x._glideBack = () => seen.push(y._stopping)
+    y._glideBack = () => seen.push(x._stopping)
+    releaseNotes({events: [x, y]}, e => e.note === 5)
+    assert('true,true', ''+seen, 'each voice sees its chord sibling already releasing')
+    releaseNotes({events: [x, y]}, e => e.note === 5)
+    assert(2, seen.length, 'a voice already releasing does not glide back again')
+  }
 
   assert(true, allStopped({}), 'a player that never played anything has nothing sounding')
   assert(true, allStopped({events: []}))
