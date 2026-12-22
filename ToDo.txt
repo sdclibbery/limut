@@ -1,11 +1,7 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
-dryduck generic effect duck a chain against its dry signal  fx=let{d}>>{dry, reverb{2}>>ducka{d, sens:4}}
-?arc perf: Still have on beat problem with short dur; Undo the chord thing, and look at better ways of triggering the synth instead
- !very slow on any arc shader change on the pi
- Compile shaders in the background on the Pi
- Compile in the background locally, using Chrome's KHR_parallel_shader_compile extension
+Shader compilation is slow on the pi; Compile shaders in the background on the Pi?
 !Operator issues
  px=arc + rot2{1/4}>>arc should work?
  px=arc + UV>>rot2{1/4}>>arc should definitely work?

@@ -6355,3 +6355,7 @@ p play x-o-, human=slider{0.445}*2
 k pick 07496 crop 15 + 8, human=slider{0.517}*2, oct-=1, vel/=2
 
 
+// m musicbox 0_4_7_4_2_5_9_5_, scale=minor
+// m musicbox keyboard, scale=minor, addc=[-1/4:1/4]r, fx=mix{dryduck{hall{2b}}}
+
+

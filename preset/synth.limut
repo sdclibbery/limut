@@ -70,6 +70,16 @@ preset xylo fm, envelope='simple', oct=4, sus=(this.dur,3/2).max, // frequencies
   op4={ratio:5.19,target:3,wave:'saw',depth:0.8,att:0.01,rel:0.1},
   op5={ratio:5.19,target:3,wave:'saw',depth:0.015},
 
+preset musicbox audiosynth, oct=5, dur=1/2,
+  envelope='exp', dec=3s*(523/eventpitch)^(1/2),
+  play={ // 6.267 and 17.55 are the overtones of a bar clamped at one end
+    osc.sine{eventpitch},
+    osc.sine{eventpitch*6.267}*[1/4:!1200ms,0]e@s*this.vel,
+    osc.sine{eventpitch*17.55}*[1/8:!300ms,0]e@s*this.vel,
+    osc.sine{2300}*this.click*[1/4:!40ms,0]e@s,
+  }*0.6,
+  click=1
+
 preset crackle impulse, dur=[120ms:400ms]r, amp*=[3/16:8/16]r^2, bpf={300*30^[]r,q:[0.2:2]r}
 
 preset noisefloor noise, lpf=[600:800]n8, amp*=1/8
