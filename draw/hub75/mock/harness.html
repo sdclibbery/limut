@@ -28,6 +28,10 @@
   let code2 = decodeURIComponent((new URLSearchParams(location.search)).get('code2') || '')
   let runAfter2 = parseInt((new URLSearchParams(location.search)).get('runafter2') || '0', 10)
 
+  // And a third, runafter3 ms after the second, eg to go back while the second is compiling
+  let code3 = decodeURIComponent((new URLSearchParams(location.search)).get('code3') || '')
+  let runAfter3 = parseInt((new URLSearchParams(location.search)).get('runafter3') || '0', 10)
+
   let frame = document.getElementById('app')
   let go = (src) => {
     try {
@@ -49,6 +53,7 @@
     setTimeout(() => {
       go()
       if (code2 && runAfter2 > 0) { setTimeout(() => go(code2), runAfter2) }
+      if (code3 && runAfter3 > 0) { setTimeout(() => go(code3), runAfter2 + runAfter3) }
     }, runAfter)
   }
   frame.src = '/'

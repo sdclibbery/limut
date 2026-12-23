@@ -35,6 +35,8 @@ typedef struct {
     int    nUniforms;
     int    ok;             /* 0 while log is set; a failure here is permanent (§7.1) */
     char  *log;
+    int    pending;        /* still compiling: neither ok nor failed yet */
+    int    drawn;          /* its first draw, where v3d generates code, has been timed */
 
     /* render.c's side */
     unsigned glProg;
@@ -61,7 +63,8 @@ void cache_free(cache *c);
 asset_entry *cache_asset(cache *c, const char *id);
 prog_entry  *cache_prog(cache *c, const char *id);
 
-/* 1 if `id` names anything already held — what a `have` reply is computed from. */
+/* 1 if `id` names anything already held — what a `have` reply is computed from. A pending program
+ * is not held: the host waits for a `progok` only when it was told the program was missing (§7.1). */
 int cache_known(cache *c, const char *id);
 
 /* Takes ownership of `data`. Returns NULL only if out of memory. */
@@ -71,6 +74,9 @@ asset_entry *cache_add_asset(cache *c, const char *id, int kind, int dims, int s
 /* Takes ownership of `frag`. `names` is copied. */
 prog_entry *cache_add_prog(cache *c, const char *id, char *frag,
                            char (*names)[32], int nNames);
+
+/* Forgets a program that was never built. */
+void cache_remove_prog(cache *c, prog_entry *p);
 
 /* Marks a program permanently failed with the given reason. */
 void cache_prog_fail(prog_entry *p, const char *log);

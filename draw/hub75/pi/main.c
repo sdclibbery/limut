@@ -6,6 +6,7 @@
  * §12.1's last-write-wins rule:
  *
  *   1. drain every readable byte and dispatch it; frame packets overwrite a single pending slot
+ *      (a finished background compile is collected here too, see display_compile_poll)
  *   2. if a frame is pending, render it, read it back, and push it to the output stage
  *   3. once a second, send stat and ping
  *
@@ -80,6 +81,7 @@ static const char *USAGE =
     "                      brightness drops the darkest levels, this dithers them\n"
     "  --no-dither         round to 8 bits instead of dithering\n"
     "  --no-gpu            do not open a renderer, even if one is available\n"
+    "  --slow-compile MS   delay every compile by MS, to test what happens during one\n"
     "  --verbose, -v       log every message instead of a one line status\n"
     "\n"
     "The flags mirror draw/hub75/mock/display.js so the two are interchangeable.\n";
@@ -92,6 +94,7 @@ int main(int argc, char **argv) {
     output_opts opts;
     float level;
     int noDither = 0;
+    int slowCompile = 0;
     int noGpu = 0, i, testPattern = PATTERN_OFF, idlePattern = PATTERN_CORNERS;
     double patternFps = 60.0, nextPattern;
     int holdDue = 0;              /* the hold clock fired; taken only if display_draw drew nothing */
@@ -183,6 +186,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(k, "--level") && v) { level = (float)atof(v); i++; }
         else if (!strcmp(k, "--no-dither")) { noDither = 1; }
         else if (!strcmp(k, "--no-gpu")) { noGpu = 1; }
+        else if (!strcmp(k, "--slow-compile") && v) { slowCompile = atoi(v); i++; }
         else if (!strcmp(k, "--verbose") || !strcmp(k, "-v")) { d.verbose = 1; }
         else if (!strcmp(k, "--help") || !strcmp(k, "-h")) { fputs(USAGE, stdout); return 0; }
         else if (!strcmp(k, "--size") && v) {
@@ -212,7 +216,7 @@ int main(int argc, char **argv) {
         /* Before render_create, and that ordering is the point: Mesa is not fork-safe, so the
          * helper must be forked while this process has no GL context of its own. See
          * compile_guard.h - a shader that crashes the driver used to take the daemon with it. */
-        cguard_start(&d.guard, d.node, d.w, d.h);
+        cguard_start(&d.guard, d.node, d.w, d.h, slowCompile);
         d.r = render_create(d.node, d.w, d.h, err, sizeof err);
         if (!d.r) {
             /* Not fatal: the protocol, the caches, the test patterns and the output stage all
@@ -307,8 +311,8 @@ int main(int argc, char **argv) {
          *                   frame that fits it -- the three states a live-coded shader edit passes
          *                   through, and the reason the wall used to hold a broken frame across one.
          *
-         * It cannot cover a stall INSIDE the loop, which is what a compile is (compile_guard.h
-         * blocks): no clock in this thread runs while the thread is blocked.
+         * It cannot cover a stall INSIDE the loop: no clock in this thread runs while the thread is
+         * blocked. That is why a compile happens in the helper process (compile_guard.h).
          *
          * The hold is taken only when a frame and a half has passed with no new frame drawn. Checking
          * just this pass is not enough: the clock is not in phase with arriving frames, so nearly
@@ -326,6 +330,7 @@ int main(int argc, char **argv) {
         }
 
         net_poll(&net, timeout);   /* 1: drain and dispatch */
+        display_compile_poll(&d);  /* 1b */
 
         now = now_seconds();
         if (freeRun && now >= nextPattern) {

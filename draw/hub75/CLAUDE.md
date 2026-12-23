@@ -407,6 +407,7 @@ Worth resolving before trusting this suite as green.
 sh server.sh                                     # limut on :8000
 node draw/hub75/mock/host-check.js               # all scenarios, Chrome
 node draw/hub75/mock/host-check.js edit          # just one
+PORT=7601 node draw/hub75/mock/host-check.js edit   # its own port, to run several at once (3 or 4 at most)
 node draw/hub75/mock/host-check.js comment --firefox   # ...in Firefox
 ```
 
@@ -977,15 +978,8 @@ thing showed.
   real frame the way the empty-frame redraw did at 120 fps on 09-05. `stat.held` counts it: a
   `held` climbing while `rendered` does not is a wall being frozen rather than driven.
 
-**What it cannot cover, and this is the honest limit:** a stall *inside* the loop. A compile is
-exactly that — `cguard_check` blocks — and no clock in a single-threaded daemon runs while the
-thread is blocked. So the compile window itself is still an unfed card. Two things to measure before
-deciding whether that matters: how long a real compile actually takes (worth timing in
-`handle_prog` regardless), and what a starved 5A-75B actually does — stop the daemon with a visual
-up and watch. If it holds, this is a nicety; if it goes white, the guard round-trip wants to be
-asynchronous (the helper is already a separate process, so it is a matter of putting its fd in
-`net_poll`), and even then the parent's own `render_build_program` blocks and the output stage would
-have to leave the main loop. Do not start that before the measurement.
+**What it cannot cover:** a stall *inside* the loop. A compile was exactly that until 2026-12-22;
+see "Compiles run in the background" below.
 
 **What each end is tested by.** The host rule is `mock/host-check.js`'s new `slowcompile` scenario
 and two inline `?test` cases in `host/session.js`; the display rule is a check in
@@ -1007,6 +1001,49 @@ its `prog`. Run against the pre-fix host it reproduces the fault exactly —
 `🔴 protocol error: frame has 0 uniforms, program 896020e7 declares 1`, then a 1002 disconnect. A
 scenario that cannot fail against the code it was written for is not evidence, so that check is
 worth repeating on any change here.
+
+### Compiles run in the background, 2026-12-22
+
+`handle_prog` used to block the loop for the whole compile, so the wall froze on every edit to a big
+chain. Now it hands the source to the guard helper (`cguard_begin`) and returns; the helper's fd is
+in `net_poll`, and `display_compile_poll` collects the answer, builds the program here and sends
+`progok`. The host already kept the old layer live until then. One program compiles and at most one
+waits, the newest; one it displaces is forgotten, not failed. The rules a host can see are in
+PROTOCOL.md §7.1.
+
+**The daemon still has to build and first-draw the program itself**, on the render thread. That is a
+load from Mesa's disk cache (`~/.cache/mesa_shader_cache`), which the helper's own draw has just
+filled. Measured on the wall, 2026-12-23, streaming `arc` at 60 Hz and swapping to
+`series{arc,3}>>fog` (37 KB of GLSL):
+
+| | in the helper | build here | first draw |
+|---|---|---|---|
+| never seen before | **22,920 ms**, old visual at 60 fps throughout | 68 ms | 10 ms |
+| again, same daemon | none: `progok` in 7 ms | | |
+| again, after a daemon restart | 181 ms | 68 ms | 9 ms |
+
+So the swap costs one hitch of under 100 ms on a chain that size, about 10 ms on a small one. The
+journal prints all three for every compile and `/debug` has them under `compile`. If the last two
+ever grow to match the first, the disk cache is missing: run with `V3D_DEBUG=cache`.
+
+**Caching.** Programs stay in memory by source hash until the daemon restarts, and on disk after
+that, so playing a set through once warms it. A Mesa upgrade empties the disk cache.
+
+**Killing the helper mid compile** (SIGSEGV, streaming) gives one `compile` error, the old visual
+carries on after a ~115 ms hitch, and the next edit compiles normally. The `fbm3` fire chain that
+first crashed v3d now compiles in 0.5 s, so it no longer tests this.
+
+**Two limits left.** A superseded compile is not cancelled, so an edit made during a 20 s compile
+waits for it. And the helper is still stopped at 30 s and the program failed for good, which a chain
+not much bigger than the one above would reach.
+
+`--slow-compile MS` delays every compile, on the daemon and the mock alike, and works with no GPU:
+`mock/selftest.js --endpoint localhost:7576 --slow-compile 400` against a daemon started with the
+same flag covers all of this on a Mac.
+
+It also exposed a host bug: undoing an edit while it was still compiling left the abandoned
+program's layer pending, and its late `progok` put it on the wall for good. `reconcile()` now drops
+anything pending first; `host-check.js editback` covers it.
 
 ## Panels
 

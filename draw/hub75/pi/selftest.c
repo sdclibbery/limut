@@ -1031,7 +1031,7 @@ static void test_compile_guard(void) {
     const char *frag = "#version 300 es\nprecision highp float;\nout vec4 fragColor;\n"
                        "void main() { fragColor = vec4(1.0); }\n";
 
-    cguard_start(&g, "/dev/dri/renderD128", 64, 64);
+    cguard_start(&g, "/dev/dri/renderD128", 64, 64, 0);
     ck("guard: the helper forks", cguard_active(&g));
     ck("guard: it is a different process", g.pid > 0 && g.pid != getpid());
 
@@ -1087,10 +1087,52 @@ static void test_compile_guard(void) {
     r = cguard_check(&g, frag, &isLink, log, sizeof log);
     ck("guard: the replacement answers", r == (haveGpu ? CGUARD_OK : CGUARD_NONE));
 
+    /* The split form the daemon uses: begin must return while the helper is still at it. */
+    cguard_stop(&g);
+    cguard_start(&g, "/dev/dri/renderD128", 64, 64, 300);
+    ck("guard: begin starts a compile", cguard_begin(&g, frag) == 1);
+    ck("guard: and returns before it is done", g.busy && !cguard_ready(&g));
+    ck("guard: a second one is refused meanwhile", cguard_begin(&g, frag) == 0);
+    for (r = 0; r < 500 && !cguard_ready(&g); r++) usleep(10000);
+    r = cguard_finish(&g, &isLink, log, sizeof log);
+    ck("guard: finish has the answer", r == (haveGpu ? CGUARD_OK : CGUARD_NONE));
+    ck("guard: and frees the helper", !g.busy && g.crashes == 0);
+
+    cguard_begin(&g, frag);
+    kill(g.pid, SIGKILL);
+    for (r = 0; r < 500 && !cguard_ready(&g); r++) usleep(10000);
+    r = cguard_finish(&g, &isLink, log, sizeof log);
+    ck("guard: a helper dying mid compile is reported", r == CGUARD_CRASHED && g.crashes == 1);
+
+    g.timeoutMs = 50; /* the replacement still dawdles for 300ms */
+    cguard_begin(&g, frag);
+    usleep(80000);
+    ck("guard: a hang turns ready at the deadline", cguard_ready(&g));
+    r = cguard_finish(&g, &isLink, log, sizeof log);
+    ck("guard: and is reported as too slow", r == CGUARD_CRASHED && strstr(log, "too slow") != NULL);
+    ck("guard: with the helper replaced", cguard_active(&g) && !g.busy);
+
     cguard_stop(&g);
     ck("guard: stop leaves it inactive", !cguard_active(&g));
     ck("guard: and inactive defers rather than crashing", 
        cguard_check(&g, frag, &isLink, log, sizeof log) == CGUARD_NONE);
+}
+
+static void test_pending_programs(void) {
+    cache c;
+    char names[1][32] = { "u_vs0" };
+    prog_entry *a, *b;
+    cache_init(&c, 1024);
+    a = cache_add_prog(&c, "aaaaaaaaaaaaaaaa", strdup("a"), names, 1);
+    b = cache_add_prog(&c, "bbbbbbbbbbbbbbbb", strdup("b"), names, 1);
+    a->pending = 1;
+    ck("cache: a pending program is missing to `have`", !cache_known(&c, a->id) && cache_known(&c, b->id));
+    a->pending = 0;
+    ck("cache: and known once it is compiled", cache_known(&c, a->id));
+    cache_remove_prog(&c, a);
+    ck("cache: a removed program is gone", cache_prog(&c, "aaaaaaaaaaaaaaaa") == NULL && c.nProgs == 1);
+    ck("cache: and the others are not", cache_prog(&c, "bbbbbbbbbbbbbbbb") == b);
+    cache_free(&c);
 }
 
 int main(void) {
@@ -1108,6 +1150,7 @@ int main(void) {
     test_corners();
     test_ramp();
     test_output_levels();
+    test_pending_programs();
     test_compile_guard();
     printf("%s: %d checks, %d failure%s\n",
            failures ? "FAILED" : "ALL PASSED", checks, failures, failures == 1 ? "" : "s");

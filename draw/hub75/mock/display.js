@@ -54,7 +54,7 @@ let usage = `limut HUB75 mock display
   --name NAME         display name reported by /info and welcome (default hub75-01)
   --size WxH          panel resolution (default 128x64)
   --fail-compile STR  reject any shader whose source contains STR, to exercise the error path
-  --slow-compile MS   defer every progok by MS, so §7.1's compile window is wide enough to test
+  --slow-compile MS   take MS over every compile, so §7.1's compile window is wide enough to test
   --drop PCT          randomly discard PCT% of incoming frame packets
   --no-feedback       leave 'feedback' out of features, as a display older than it does
   --no-feedback-blur  leave 'feedbackblur' out of features
@@ -136,6 +136,7 @@ let makeDisplay = (opts) => {
     testPattern: 'off',
     session: null, // {conn, name, id}
     sessions: 0,
+    compiling: null, waiting: null, // program ids, under --slow-compile
     pending: null, // asset being received
     frame: null, // latest undrawn frame packet
     lastSeq: -1,
@@ -170,6 +171,24 @@ let makeDisplay = (opts) => {
     busy: d.session !== null,
   })
 
+  // --slow-compile, as pi/session.c does it: one program compiling and at most one waiting, the
+  // newest. Everything else is still served meanwhile, so a host that binds or sends a layer early
+  // has somewhere to go wrong.
+  let startCompile = (id) => {
+    d.compiling = id
+    setTimeout(() => {
+      let entry = d.progs.get(id)
+      entry.pending = false
+      entry.ok = true
+      d.compiling = null
+      if (d.session) { d.session.conn.sendJson({ type: 'progok', id: id }) } // whoever holds it now
+      if (d.waiting !== null) { let next = d.waiting; d.waiting = null; startCompile(next) }
+    }, opts.slowCompile)
+  }
+  let dropWaiting = () => {
+    if (d.waiting !== null) { d.progs.delete(d.waiting); d.waiting = null }
+  }
+
   d.compile = (msg) => {
     let cached = d.progs.get(msg.id)
     if (cached) {
@@ -178,6 +197,7 @@ let makeDisplay = (opts) => {
       if ((cached.uniforms || []).join(',') !== (msg.uniforms || []).join(',')) {
         return { ok: false, log: `program ${msg.id} was already sent with uniforms [${cached.uniforms.join(', ')}]`, transient: true }
       }
+      if (cached.pending && msg.id === d.compiling) { dropWaiting() } // it is the newest again
       return cached
     }
     let entry = { frag: msg.frag, uniforms: msg.uniforms || [], ok: false, log: null }
@@ -191,6 +211,11 @@ let makeDisplay = (opts) => {
     }
     entry.ok = entry.log === null
     d.progs.set(msg.id, entry) // cached either way: a failure is permanent, exactly as on the host
+    if (entry.ok && opts.slowCompile > 0) {
+      entry.ok = false
+      entry.pending = true
+      if (d.compiling === null) { startCompile(msg.id) } else { dropWaiting(); d.waiting = msg.id }
+    }
     return entry
   }
 
@@ -209,7 +234,9 @@ let makeDisplay = (opts) => {
 
     switch (msg.type) {
       case 'have': {
-        let missing = (msg.ids || []).filter(id => !d.assets.has(id) && !d.progs.has(id))
+        // A pending program is missing (§7.1), so the host resends it and waits for its progok
+        let held = (id) => d.assets.has(id) || (d.progs.has(id) && !d.progs.get(id).pending)
+        let missing = (msg.ids || []).filter(id => !held(id))
         conn.sendJson({ type: 'have', missing: missing })
         break
       }
@@ -231,20 +258,9 @@ let makeDisplay = (opts) => {
           return protocolError(conn, 'bad prog message')
         }
         let entry = d.compile(msg)
-        if (!entry.ok) { sendErr(conn, 'compile', msg.id, entry.log); break }
-        // The real display compiles on receipt and blocks its entire loop doing it -- seconds, for
-        // a big chain (pi/compile_guard.c). A mock that acks instantly makes §7.1's window one
-        // loopback round trip, which is why a host that sent the layer alongside the program passed
-        // here for months and put a white frame on the real wall at every edit. `--slow-compile`
-        // reopens the window: the ack is deferred while everything else is still served, so a host
-        // that binds or sends early has somewhere to go wrong.
-        if (opts.slowCompile > 0) {
-          setTimeout(() => {
-            if (d.session && d.session.conn === conn) { conn.sendJson({ type: 'progok', id: msg.id }) }
-          }, opts.slowCompile)
-        } else {
-          conn.sendJson({ type: 'progok', id: msg.id })
-        }
+        if (!entry.ok && !entry.pending) { sendErr(conn, 'compile', msg.id, entry.log); break }
+        if (entry.pending) { break } // d.compile has it in hand, and acks when it is done
+        conn.sendJson({ type: 'progok', id: msg.id })
         break
       }
       case 'layer': {
@@ -253,6 +269,7 @@ let makeDisplay = (opts) => {
         // Ordered delivery means a layer naming an unknown program is a real host bug, not a
         // race: the prog message would have arrived first. Fail loudly (PROTOCOL.md §7.2).
         if (!prog) { return protocolError(conn, `layer names program ${msg.prog}, which was never sent`) }
+        if (prog.pending) { return protocolError(conn, `layer names program ${msg.prog}, which is still compiling`) }
         if (!prog.ok) { return sendErr(conn, 'compile', msg.prog, prog.log) }
         let textures = msg.textures || []
         // §7.2: a feedback entry is the layer's own previous frame, or a blur pyramid of it, so it
@@ -530,7 +547,7 @@ let start = (opts) => {
     console.log(`  session ws://localhost:${opts.port}/session`)
     console.log(`  shaders ${haveGlslang ? 'checked with glslangValidator' : 'structural checks only (glslangValidator not on PATH)'}`)
     if (opts.failCompile) { console.log(`  injecting compile failures for sources containing ${JSON.stringify(opts.failCompile)}`) }
-    if (opts.slowCompile) { console.log(`  deferring every progok by ${opts.slowCompile}ms`) }
+    if (opts.slowCompile) { console.log(`  taking ${opts.slowCompile}ms over every compile`) }
     if (opts.drop) { console.log(`  dropping ${opts.drop}% of frame packets`) }
   })
 

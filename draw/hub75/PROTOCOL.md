@@ -196,7 +196,7 @@ before `hello`.
 | message | meaning |
 |---|---|
 | `hello` | §5.1 |
-| `have` | `{ "type":"have", "ids":[...] }` — which of these content ids are already cached? |
+| `have` | `{ "type":"have", "ids":[...] }` — which of these content ids are already cached? A program still compiling is not (§7.1) |
 | `asset` | announce a texture, followed by its binary chunks (§6) |
 | `prog` | shader program definition (§7.1) |
 | `layer` | bind a program and its textures to the visible layer (§7.2) |
@@ -281,6 +281,13 @@ A program is **just the compiled shader**. It carries no texture bindings — se
 - `uniforms` is the ordered list of uniform names. Position in this array is the **uniform slot
   index** used by frame packets (§12.1). All are `vec4`. The list is a pure function of the
   source, so a program re-sent with a different list is an error, not an update.
+- A display SHOULD compile in the background, going on drawing the bound layer and serving the
+  session. Until a program is compiled it is **pending**: `have` reports it missing, so a host that
+  reconnected or changed its mind part way sends it again and waits for the `progok`, and a `prog`
+  naming a pending program starts no second compile. The `progok` or `error` goes to whichever
+  session is current when the compile ends.
+- A display MAY forget a program it has not started compiling once a newer `prog` arrives, with no
+  reply. `have` then reports it missing, so it is sent again if it is ever wanted.
 - A `prog` whose `id` is already cached is acknowledged with `progok` without recompiling. A
   program that previously failed to compile stays failed; the display MUST NOT recompile it.
 
@@ -290,9 +297,9 @@ carrying the driver info log (§8).
 **A host MUST NOT send a `layer` until the program it names is acknowledged**, and MUST NOT treat
 it as bound before that either. There is no layer acknowledgement in version 1, so `progok` is the
 signal, and ordered delivery (§3) does the rest: a `layer` sent after an acknowledged `prog` is
-bound by the time the next frame lands. This matters because **the display compiles on receipt and
-a compile is not instant** — seconds, for a large chain, during which a single-threaded display is
-doing nothing else at all.
+bound by the time the next frame lands. This matters because **a compile is not instant** — seconds,
+for a large chain. A `layer` naming a pending program is a `protocol` error, not a `compile` one,
+which would be permanent.
 
 Sending the layer alongside the program is what makes that window dangerous, and it is worth being
 precise about why, because the first version of this rule forbade only *binding* early (2026-09-06)

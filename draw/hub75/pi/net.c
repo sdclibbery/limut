@@ -388,8 +388,8 @@ static void read_client(client *cl) {
 }
 
 void net_poll(netserver *n, int timeoutMs) {
-    struct pollfd pf[MAX_CLIENTS + 1];
-    int idx[MAX_CLIENTS + 1];
+    struct pollfd pf[MAX_CLIENTS + 2];
+    int idx[MAX_CLIENTS + 2];
     int nfds = 0, i;
 
     pf[nfds].fd = n->listenFd;
@@ -404,11 +404,19 @@ void net_poll(netserver *n, int timeoutMs) {
         idx[nfds] = i;
         nfds++;
     }
+    if (n->d->guard.busy) { /* only to wake up for: display_compile_poll reads it */
+        pf[nfds].fd = n->d->guard.fd;
+        pf[nfds].events = POLLIN;
+        idx[nfds] = -1;
+        nfds++;
+    }
     if (poll(pf, (nfds_t)nfds, timeoutMs) < 0) return;
 
     if (pf[0].revents & POLLIN) accept_new(n);
     for (i = 1; i < nfds; i++) {
-        client *cl = &n->c[idx[i]];
+        client *cl;
+        if (idx[i] < 0) continue;
+        cl = &n->c[idx[i]];
         if (!cl->inUse) continue;
         if (pf[i].revents & (POLLIN | POLLHUP | POLLERR)) read_client(cl);
     }

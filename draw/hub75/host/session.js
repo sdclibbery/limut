@@ -234,8 +234,7 @@ define(function (require) {
         case 'assetok': { s.sentIds.add(msg.id); break }
         case 'progok': {
           s.sentIds.add(msg.id)
-          // Only now is it safe to send the layer. The display blocks while compiling (seconds for a
-          // big chain), so a layer sent with the program would rebind it while this end still
+          // Only now is it safe to send the layer. A compile takes seconds for a big chain, so a layer sent with the program would rebind it while this end still
           // streams the previous program's uniforms: a count mismatch, which is a protocol error
           // (§12.1) and a wrong frame on the wall. Holding the layer keeps the old visual live until
           // the swap; ordered delivery means it is bound before the next frame lands.
@@ -309,6 +308,10 @@ define(function (require) {
     let reconcile = () => {
       let gen = ++s.generation
       let d = s.desired
+      // Whatever was on its way is not wanted any more. Left in place, an edit undone while its
+      // program was still compiling would be bound by that program's late progok, and stay there.
+      s.pendingBound = null
+      s.afterUploads = null
       if (!d || !isOpen()) { return Promise.resolve() }
       if (s.bound && s.bound.key === d.key) { return Promise.resolve() } // already showing it
       let stale = () => gen !== s.generation || s.desired !== d || !isOpen()
@@ -553,6 +556,19 @@ define(function (require) {
   sess2b.pump()
   assert(['layer'], sess2b.ws.sent)
   assert({key: 'k', progId: 'dddd4444', uniformCount: 2, needsAck: false}, sess2b.bound)
+
+  // An edit undone while its program is still compiling: the original is still bound, so there is
+  // nothing to send, and the abandoned program's ack must not bind it
+  let sess2c = makeSession('not-a-real-display')
+  sess2c.ws = socket(1)
+  sess2c.bound = {key: 'k1', progId: 'aaaa1111', uniformCount: 1}
+  sess2c.desired = {key: 'k2'}
+  sess2c.pendingBound = {key: 'k2', progId: 'dddd4444', uniformCount: 2, needsAck: true}
+  sess2c.afterUploads = {type: 'layer', id: 0, prog: 'dddd4444', textures: []}
+  sess2c.setDesired({key: 'k1', source: 'x', uniformNames: [], textures: [], assetList: []})
+  sess2c.handleText({type: 'progok', id: 'dddd4444'})
+  assert([], sess2c.ws.sent)
+  assert('k1', sess2c.bound.key)
 
   // An ack for something else leaves the pending bind pending, and sends nothing
   sess2.bound = null

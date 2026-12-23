@@ -12,7 +12,8 @@
 // --endpoint points the same assertions at a display over the network — the C daemon in
 // draw/hub75/pi/, normally. The suite is unchanged in that mode: the assertions that read the
 // mock's internals through `main.display` read a snapshot of the remote display's /debug route
-// instead, refreshed on every await. Two blocks cannot work remotely and are skipped, and both
+// instead, refreshed on every await. The slow compile block needs a display started with
+// --slow-compile MS, and is run remotely only when the same flag is given here. Two blocks cannot work remotely and are skipped, and both
 // say so when they are.
 
 let crypto = require('node:crypto')
@@ -22,6 +23,10 @@ let codec = require('../codec')
 let REMOTE = (() => {
   let i = process.argv.indexOf('--endpoint')
   return i >= 0 ? process.argv[i + 1] : null
+})()
+let SLOW = (() => {
+  let i = process.argv.indexOf('--slow-compile')
+  return i >= 0 ? parseInt(process.argv[i + 1], 10) : REMOTE ? 0 : 400
 })()
 let { start } = REMOTE ? { start: null } : require('./display')
 let EP = REMOTE || 'localhost:7591'
@@ -593,6 +598,69 @@ let run = async () => {
     check('a failed program stays failed rather than being recompiled', m2.kind === 'compile')
     e.close()
     alt.stop()
+  }
+
+  console.log('\ncompiling in the background')
+  if (SLOW === 0) {
+    console.log('  SKIP  needs a display started with --slow-compile MS, and the same flag here')
+  } else {
+    let alt = REMOTE ? null : start({ port: 7593, name: 'mock-c', w: 64, h: 32, drop: 0, verbose: false, failCompile: null, slowCompile: SLOW })
+    let ep = REMOTE || 7593
+    await sleep(50)
+    // Unique per run: a real display's program cache outlives this process
+    let nonce = Date.now()
+    let prog = (tag, names) => {
+      let frag = fragFor(names || ['u_vs0']) + `\n// ${tag} ${nonce}`
+      return { type: 'prog', id: hash(Buffer.from(frag, 'utf8')), frag: frag, uniforms: names || ['u_vs0'] }
+    }
+    let rendered = async () => REMOTE ? (await (await fetch(url('/debug'))).json()).stats.rendered : alt.display.stats.rendered
+    let missing = async (c, ids) => { c.send({ type: 'have', ids: ids }); return (await c.next()).missing }
+    let [a, b, c1, d1, e1] = [prog('a'), prog('b', ['u_vs0', 'u_vs1']), prog('c'), prog('d'), prog('e')]
+
+    let c = await hello(ep, { takeover: true })
+    c.send(a)
+    eq('a slow compile is acknowledged in the end', { type: 'progok', id: a.id }, await c.next(SLOW * 4 + 2000))
+    c.send({ type: 'layer', id: 0, prog: a.id, textures: [] })
+
+    let before = await rendered()
+    let t0 = Date.now()
+    c.send(b)
+    eq('a program still compiling is reported missing', [b.id], await missing(c, [a.id, b.id]))
+    for (let i = 0; i < 5; i++) {
+      c.sendBin(codec.encodeFrame({ seq: i + 1, layers: [{ id: 0, uniforms: [[i, 0, 0, 1]] }] }))
+      await sleep(SLOW / 20)
+    }
+    let after = await rendered()
+    check('the old visual is still drawn during the compile', after - before >= 3 && Date.now() - t0 < SLOW,
+      `rendered ${after - before} in ${Date.now() - t0}ms of a ${SLOW}ms compile`)
+    c.send(b) // what the host does on being told it is missing
+    eq('sending it again is acknowledged when it is done', { type: 'progok', id: b.id }, await c.next(SLOW * 4 + 2000))
+    check('having compiled once, not twice', Date.now() - t0 < SLOW * 1.8, `${Date.now() - t0}ms`)
+    eq('and it is held from then on', [], await missing(c, [b.id]))
+
+    // c1 goes to the helper, d1 waits, e1 replaces d1
+    c.send(c1); c.send(d1); c.send(e1)
+    eq('the running compile finishes', { type: 'progok', id: c1.id }, await c.next(SLOW * 4 + 2000))
+    eq('then the newest, skipping the one it superseded', { type: 'progok', id: e1.id }, await c.next(SLOW * 4 + 2000))
+    eq('which is forgotten rather than failed', [d1.id], await missing(c, [c1.id, d1.id, e1.id]))
+
+    // A reconnect mid compile: the new session is the one that gets the ack
+    c.send(d1)
+    await sleep(SLOW / 10)
+    let r = await hello(ep, { takeover: true })
+    eq('a new session is told it is missing', [d1.id], await missing(r, [d1.id]))
+    r.send(d1)
+    eq('and gets the acknowledgement', { type: 'progok', id: d1.id }, await r.next(SLOW * 4 + 2000))
+
+    let f = prog('f')
+    r.send(f)
+    r.send({ type: 'layer', id: 0, prog: f.id, textures: [] })
+    let m = await r.next()
+    check('a layer sent before the acknowledgement is a protocol error, not a compile failure',
+      m.kind === 'protocol' && /still compiling/.test(m.log), JSON.stringify(m))
+    r.close()
+    await sleep(SLOW * 2)
+    if (alt) { alt.stop() }
   }
 
   console.log('\ncodec')

@@ -105,10 +105,12 @@ void display_debug_json(display *d, strbuf *b) {
     sb_addf(b, "\"stats\":{\"rendered\":%llu,\"held\":%llu,\"dropped\":%llu,\"stale\":%llu,"
                "\"fps\":%d},",
             d->rendered, d->held, d->dropped, d->stale, d->fps);
-    sb_add(b, "\"compile\":{\"ms\":");
-    sb_json_num(b, d->compileMs);
-    sb_add(b, ",\"guardMs\":");
+    sb_add(b, "\"compile\":{\"guardMs\":");
     sb_json_num(b, d->compileGuardMs);
+    sb_add(b, ",\"buildMs\":");
+    sb_json_num(b, d->compileBuildMs);
+    sb_add(b, ",\"drawMs\":");
+    sb_json_num(b, d->compileDrawMs);
     sb_add(b, "},");
     sb_add(b, "\"pacing\":");
     pace_set_json(b, &d->paceRpt);
@@ -246,6 +248,86 @@ static void handle_hello(display *d, ws_conn *c, const char *s, js_tok *t, int n
 
 /* ---- programs (§7.1) ------------------------------------------------------------------------ */
 
+static void send_progok(ws_conn *c, const char *id) {
+    strbuf b;
+    sb_init(&b);
+    sb_add(&b, "{\"type\":\"progok\",\"id\":");
+    sb_json_str(&b, id, strlen(id));
+    sb_add(&b, "}");
+    send_json(c, &b);
+    sb_free(&b);
+}
+
+/* The candidate has been through the helper (compile_guard.h), because Mesa's v3d compiler
+ * segfaults on shaders it cannot register allocate instead of returning an error. A crash is
+ * reported as kind "compile" like any other rejection: permanent for this source, so the host
+ * stops sending it.
+ *
+ * The answer goes to whoever holds the session NOW: a host that reconnected mid compile was told
+ * the program is missing, and is waiting for this. */
+static void compile_done(display *d, prog_entry *p, int guarded, int isLink, const char *log) {
+    double t0 = now_seconds();
+
+    p->pending = 0;
+    if (guarded == CGUARD_REJECT || guarded == CGUARD_CRASHED) {
+        if (guarded == CGUARD_CRASHED)
+            fprintf(stderr, "🔴 program %s: %s; daemon survived\n", p->id, d->guard.lastCrash);
+        cache_prog_fail(p, log);
+        p->glBuilt = 1;
+        if (d->conn) send_err(d, d->conn, isLink ? "link" : "compile", p->id, log);
+        return;
+    }
+    if (d->r) {
+        /* This still stops the loop. After CGUARD_OK it should be a load from Mesa's disk cache,
+         * which the helper has just filled; after CGUARD_NONE it is the whole compile, unguarded. */
+        if (render_build_program(d->r, p, &isLink) < 0) {
+            if (d->conn)
+                send_err(d, d->conn, isLink ? "link" : "compile", p->id, p->log ? p->log : "failed");
+            return;
+        }
+        d->compileGuardMs = (t0 - d->compileStart) * 1000.0;
+        d->compileBuildMs = (now_seconds() - t0) * 1000.0;
+        fprintf(stderr, "  compiled %s in %.0fms in the background, then %.0fms on the render thread\n",
+                p->id, d->compileGuardMs, d->compileBuildMs);
+    } else {
+        p->ok = 1; /* no GPU: the structural checks are all there is */
+    }
+    if (d->conn) send_progok(d->conn, p->id);
+    vlog(d, "  compiled program %s (%d uniforms)", p->id, p->nUniforms);
+}
+
+static void compile_start(display *d, prog_entry *p) {
+    d->compileStart = now_seconds();
+    if (cguard_begin(&d->guard, p->frag)) d->compiling = p;
+    else compile_done(d, p, CGUARD_NONE, 0, "");
+}
+
+/* Superseded before it started. Forgotten rather than failed, so it is simply sent again if it is
+ * ever wanted. */
+static void drop_waiting(display *d) {
+    if (!d->waiting) return;
+    vlog(d, "  dropped superseded program %s", d->waiting->id);
+    cache_remove_prog(&d->cache, d->waiting);
+    d->waiting = NULL;
+}
+
+void display_compile_poll(display *d) {
+    prog_entry *p = d->compiling;
+    char log[2048];
+    int isLink = 0, guarded;
+
+    if (!p || !cguard_ready(&d->guard)) return;
+    log[0] = 0;
+    guarded = cguard_finish(&d->guard, &isLink, log, sizeof log);
+    d->compiling = NULL;
+    compile_done(d, p, guarded, isLink, log);
+    if (d->waiting) {
+        p = d->waiting;
+        d->waiting = NULL;
+        compile_start(d, p);
+    }
+}
+
 static void handle_prog(display *d, ws_conn *c, const char *s, js_tok *t, int n) {
     int idTok = js_get(s, t, n, 0, "id"), fragTok = js_get(s, t, n, 0, "frag");
     int uniTok = js_get(s, t, n, 0, "uniforms");
@@ -254,7 +336,7 @@ static void handle_prog(display *d, ws_conn *c, const char *s, js_tok *t, int n)
     char *namePtr[GLSL_MAX_UNIFORMS];
     char *frag = NULL;
     size_t fragLen = 0;
-    int nNames = 0, i, isLink = 0;
+    int nNames = 0, i;
     prog_entry *p;
     char log[2048];
 
@@ -299,14 +381,12 @@ static void handle_prog(display *d, ws_conn *c, const char *s, js_tok *t, int n)
         }
         /* A cached id is acknowledged without recompiling, and a program that previously failed
          * to compile stays failed (§7.1). */
-        if (p->ok) {
-            strbuf b;
-            sb_init(&b);
-            sb_add(&b, "{\"type\":\"progok\",\"id\":");
-            sb_json_str(&b, id, strlen(id));
-            sb_add(&b, "}");
-            send_json(c, &b);
-            sb_free(&b);
+        if (p->pending) {
+            /* Already on its way, and compile_done answers. Asking for the one in the helper again
+             * makes it the newest, so whatever was waiting behind it is superseded. */
+            if (p == d->compiling) drop_waiting(d);
+        } else if (p->ok) {
+            send_progok(c, id);
         } else {
             send_err(d, c, "compile", id, p->log ? p->log : "compile failed");
         }
@@ -339,58 +419,13 @@ static void handle_prog(display *d, ws_conn *c, const char *s, js_tok *t, int n)
         return;
     }
 
-    if (d->r) {
-        /* How long this takes is the one number that decides whether the compile window needs more
-         * work than §7.1's rule. The daemon is single threaded, so every millisecond spent in here
-         * is a millisecond the card is not being fed and no clock in this thread can help: the hold
-         * in main.c covers every OTHER stall, but not a stall inside the loop. Measured rather than
-         * assumed, because the two halves - the guarded child and this process's own compile of the
-         * same source - cost roughly the same, and which of them is worth attacking depends entirely
-         * on how big the total is. Reported on every compile, so it is in the journal next to the
-         * shader that caused it. */
-        double t0 = now_seconds(), tGuard;
-        /* The candidate goes through the child first (compile_guard.h). Mesa's v3d compiler
-         * segfaults on shaders it cannot register allocate instead of returning an error, so
-         * without this a px chain could kill the daemon - and since §8 never got its `error`, the
-         * host resent the same program after every systemd restart, forever.
-         * A crash is reported as kind "compile" like any other rejection: permanent for this
-         * source, which is exactly right and is what breaks that loop. */
-        int guarded = cguard_check(&d->guard, p->frag, &isLink, log, sizeof log);
-        tGuard = now_seconds();
-        if (guarded == CGUARD_REJECT || guarded == CGUARD_CRASHED) {
-            if (guarded == CGUARD_CRASHED)
-                fprintf(stderr, "🔴 program %s: %s; daemon survived\n", id, d->guard.lastCrash);
-            cache_prog_fail(p, log);
-            p->glBuilt = 1;
-            send_err(d, c, isLink ? "link" : "compile", id, log);
-            return;
-        }
-        /* CGUARD_OK or CGUARD_NONE. OK means the identical call has just succeeded in another
-         * process, so this one will too; NONE means there is no helper and this is the old
-         * unguarded path, which is still better than refusing to draw. */
-        if (render_build_program(d->r, p, &isLink) < 0) {
-            send_err(d, c, isLink ? "link" : "compile", id, p->log ? p->log : "failed");
-            return;
-        }
-        d->compileMs = (now_seconds() - t0) * 1000.0;
-        d->compileGuardMs = (tGuard - t0) * 1000.0;
-        fprintf(stderr, "  compiled %s in %.0fms (%.0fms guarded, %.0fms here) - the card is unfed"
-                        " for that long\n", id, d->compileMs, d->compileGuardMs,
-                d->compileMs - d->compileGuardMs);
+    p->pending = 1;
+    if (d->compiling) {
+        drop_waiting(d);
+        d->waiting = p;
     } else {
-        p->ok = 1; /* no GPU: the structural checks are all there is */
+        compile_start(d, p);
     }
-
-    {
-        strbuf b;
-        sb_init(&b);
-        sb_add(&b, "{\"type\":\"progok\",\"id\":");
-        sb_json_str(&b, id, strlen(id));
-        sb_add(&b, "}");
-        send_json(c, &b);
-        sb_free(&b);
-    }
-    vlog(d, "  compiled program %s (%d uniforms)", id, nNames);
 }
 
 /* ---- layers (§7.2) -------------------------------------------------------------------------- */
@@ -419,6 +454,11 @@ static void handle_layer(display *d, ws_conn *c, const char *s, js_tok *t, int n
      * the prog message would have arrived first. Fail loudly (§7.2). */
     if (!p) {
         protocol_error(d, c, "layer names program %s, which was never sent", progId);
+        return;
+    }
+    /* §7.1: the host waits for `progok`. Not a compile error, which would be permanent. */
+    if (p->pending) {
+        protocol_error(d, c, "layer names program %s, which is still compiling", progId);
         return;
     }
     if (!p->ok) {
@@ -899,11 +939,18 @@ void display_draw(display *d) {
          * at all to make v3d generate the fragment code, so the count rule belongs here. */
         if (p && p->ok && d->r && d->frame.uniformCount != p->nUniforms) { return; }
         if (p && p->ok && d->r) {
+            double drawStart = now_seconds();
             if (render_frame(d->r, p, tex, nTex, feedbackUnit, pyramidUnit, d->frame.values, d->frame.uniformCount,
                              d->scratch, err, sizeof err) < 0) {
                 /* §8: a render error holds the last frame rather than blanking mid-show. */
                 if (d->conn) send_err(d, d->conn, "render", NULL, err);
                 return;
+            }
+            if (!p->drawn) {
+                /* v3d generates code at the first draw, so a disk cache miss would show up here */
+                p->drawn = 1;
+                d->compileDrawMs = (now_seconds() - drawStart) * 1000.0;
+                fprintf(stderr, "  first draw of %s took %.0fms\n", p->id, d->compileDrawMs);
             }
         } else {
             /* Nothing bound. Draw the IDLE pattern rather than black -- `corners` by default,

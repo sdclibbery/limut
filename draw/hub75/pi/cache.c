@@ -45,7 +45,8 @@ prog_entry *cache_prog(cache *c, const char *id) {
 }
 
 int cache_known(cache *c, const char *id) {
-    return cache_asset(c, id) != NULL || cache_prog(c, id) != NULL;
+    prog_entry *p = cache_prog(c, id);
+    return cache_asset(c, id) != NULL || (p != NULL && !p->pending);
 }
 
 static int grow(void ***arr, int *cap, int n) {
@@ -92,6 +93,17 @@ prog_entry *cache_add_prog(cache *c, const char *id, char *frag, char (*names)[3
     }
     c->progs[c->nProgs++] = p;
     return p;
+}
+
+void cache_remove_prog(cache *c, prog_entry *p) {
+    int i;
+    for (i = 0; i < c->nProgs; i++) {
+        if (c->progs[i] != p) continue;
+        memmove(&c->progs[i], &c->progs[i + 1], (size_t)(c->nProgs - i - 1) * sizeof(prog_entry *));
+        c->nProgs--;
+        free_prog(p);
+        return;
+    }
 }
 
 void cache_prog_fail(prog_entry *p, const char *log) {

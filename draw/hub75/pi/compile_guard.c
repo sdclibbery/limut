@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 /* Wire between parent and helper. Deliberately trivial: one request in flight, length prefixed
@@ -20,6 +21,17 @@ enum { REPLY_OK = 0, REPLY_COMPILE = 1, REPLY_LINK = 2, REPLY_NO_RENDERER = 3 };
 enum { MAX_FRAG = 1 << 20, MAX_LOG = 4096 };
 
 #define DEFAULT_TIMEOUT_MS 30000
+
+/* Mesa writes a compiled shader to its disk cache on a low priority background thread, and that
+ * file is what spares the daemon a second full compile on its own thread. Answering at once would
+ * race it. */
+#define DISK_CACHE_SETTLE_US 50000
+
+static double mono_seconds(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
 
 /* Writing to a socket whose peer has died raises SIGPIPE, and the default disposition for that is
  * to kill the process. This file exists to stop a dead child killing the parent, so it must not
@@ -75,7 +87,7 @@ static int wait_readable(int fd, int timeoutMs) {
  * render_build_program are the SAME functions the parent will use, called the same way, which is
  * the whole point: a probe that compiled differently from the real thing could pass and let the
  * parent crash anyway. */
-static void helper_loop(int fd, const char *node, int w, int h) {
+static void helper_loop(int fd, const char *node, int w, int h, int slowMs) {
     char err[256];
     /* Same size as the parent, so the aspect softening in build_geometry and the framebuffer the
      * draw below runs against are identical. One less way for the two to differ. */
@@ -98,6 +110,7 @@ static void helper_loop(int fd, const char *node, int w, int h) {
         if (!frag) break;
         if (read_all(fd, frag, len) < 0) { free(frag); break; }
         frag[len] = 0;
+        if (slowMs > 0) usleep((useconds_t)slowMs * 1000);
 
         if (!r) {
             status = REPLY_NO_RENDERER;
@@ -122,6 +135,7 @@ static void helper_loop(int fd, const char *node, int w, int h) {
             } else {
                 status = REPLY_OK;
                 log = "";
+                usleep(DISK_CACHE_SETTLE_US);
             }
         }
         loglen = (uint32_t)strlen(log);
@@ -165,7 +179,9 @@ static void spawn(cguard *g) {
         signal(SIGINT, SIG_DFL);
         signal(SIGTERM, SIG_DFL);
         signal(SIGPIPE, SIG_DFL);
-        helper_loop(sv[1], g->node, g->w, g->h);
+        /* The daemon runs at a raised priority to hold 60Hz, and a compile now runs alongside it. */
+        if (nice(15) == -1) { /* best effort */ }
+        helper_loop(sv[1], g->node, g->w, g->h, g->slowMs);
         _exit(0); /* not reached */
     }
     close(sv[1]);
@@ -189,18 +205,20 @@ static void reap(cguard *g, char *how, size_t howCap) {
     }
 }
 
-void cguard_start(cguard *g, const char *node, int w, int h) {
+void cguard_start(cguard *g, const char *node, int w, int h, int slowMs) {
     memset(g, 0, sizeof *g);
     g->fd = -1;
     g->w = w;
     g->h = h;
     g->timeoutMs = DEFAULT_TIMEOUT_MS;
+    g->slowMs = slowMs;
     snprintf(g->node, sizeof g->node, "%s", node ? node : "");
     spawn(g);
 }
 
 void cguard_stop(cguard *g) {
     int st;
+    g->busy = 0;
     if (g->fd >= 0) { close(g->fd); g->fd = -1; }
     if (g->pid > 0) {
         kill(g->pid, SIGTERM);
@@ -211,20 +229,39 @@ void cguard_stop(cguard *g) {
 
 int cguard_active(const cguard *g) { return g->pid > 0 && g->fd >= 0; }
 
+int cguard_begin(cguard *g, const char *frag) {
+    size_t n = strlen(frag);
+    uint32_t len = (uint32_t)n;
+
+    if (!cguard_active(g) || g->busy) return 0;
+    if (n == 0 || n > MAX_FRAG) return 0; /* nothing this file can usefully say */
+    g->checks++;
+    g->busy = 1;
+    g->deadline = mono_seconds() + g->timeoutMs / 1000.0;
+    /* A failed write means the helper is dead, which cguard_finish finds as EOF and reports. */
+    if (write_all(g->fd, &len, sizeof len) == 0) (void)write_all(g->fd, frag, n);
+    return 1;
+}
+
+int cguard_ready(const cguard *g) {
+    return g->busy && (wait_readable(g->fd, 0) != 0 || mono_seconds() >= g->deadline);
+}
+
 int cguard_check(cguard *g, const char *frag, int *isLink, char *log, size_t logCap) {
-    uint32_t len, status = 0, loglen = 0;
+    *isLink = 0;
+    if (!cguard_begin(g, frag)) return CGUARD_NONE;
+    wait_readable(g->fd, g->timeoutMs);
+    return cguard_finish(g, isLink, log, logCap);
+}
+
+int cguard_finish(cguard *g, int *isLink, char *log, size_t logCap) {
+    uint32_t status = 0, loglen = 0;
     char how[128];
-    size_t n;
 
     *isLink = 0;
-    if (!cguard_active(g)) return CGUARD_NONE;
-    n = strlen(frag);
-    if (n == 0 || n > MAX_FRAG) return CGUARD_NONE; /* nothing this file can usefully say */
-    g->checks++;
-    len = (uint32_t)n;
-
-    if (write_all(g->fd, &len, sizeof len) < 0 || write_all(g->fd, frag, n) < 0) goto died;
-    if (wait_readable(g->fd, g->timeoutMs) != 1) {
+    if (!g->busy) return CGUARD_NONE;
+    g->busy = 0;
+    if (wait_readable(g->fd, 0) != 1) {
         g->crashes++;
         reap(g, how, sizeof how);
         spawn(g);

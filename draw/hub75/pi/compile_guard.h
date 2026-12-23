@@ -41,13 +41,16 @@ typedef struct {
     int   crashes;     /* helpers lost to a signal, for the startup/status line */
     int   checks;      /* programs put through it */
     int   timeoutMs;
+    int   busy;        /* a program is in the helper: cguard_finish is owed */
+    double deadline;   /* when it is given up on, on the monotonic clock */
+    int   slowMs;      /* --slow-compile: how long the helper dawdles, for testing with no GPU */
     /* Why the last helper died, in full. This stays on the Pi: the message that goes back over the
      * wire is read by someone mid-performance and has to be one short line, so the signal number
      * and the driver's own noise belong in the daemon's log instead. */
     char  lastCrash[160];
 } cguard;
 
-/* Results of cguard_check. */
+/* Results of cguard_finish and cguard_check. */
 enum {
     CGUARD_OK      =  0, /* it compiles and links; the caller may now build it for real */
     CGUARD_REJECT  = -1, /* the driver rejected it, `log` holds the driver's own words */
@@ -57,12 +60,22 @@ enum {
 
 /* Forks the helper. Never fatal: on failure the guard is simply inactive and cguard_check returns
  * CGUARD_NONE, which restores the pre-2026-09-06 behaviour rather than refusing to run. */
-void cguard_start(cguard *g, const char *node, int w, int h);
+void cguard_start(cguard *g, const char *node, int w, int h, int slowMs);
 void cguard_stop(cguard *g);
 int  cguard_active(const cguard *g);
 
-/* Try `frag` in the helper. `isLink` distinguishes §8's "compile" from "link" for the reject case.
+/* The compile takes seconds for a big chain and the caller is the thread feeding the panels, so it
+ * is split: begin hands `frag` over and returns at once, 1 if it started and 0 if there is no
+ * helper to ask. g->fd turns readable when the answer is in; cguard_ready says so, or that the
+ * deadline has passed. One at a time: begin must not be called while g->busy. */
+int cguard_begin(cguard *g, const char *frag);
+int cguard_ready(const cguard *g);
+
+/* Collect the answer once cguard_ready. Called sooner it counts as a hang. `isLink` distinguishes §8's "compile" from "link" for the reject case.
  * A crash or a hang is CGUARD_CRASHED and the helper is respawned for the next program. */
+int cguard_finish(cguard *g, int *isLink, char *log, size_t logCap);
+
+/* Both halves, blocking in between. */
 int cguard_check(cguard *g, const char *frag, int *isLink, char *log, size_t logCap);
 
 #endif

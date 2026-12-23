@@ -22,7 +22,7 @@ let CHROME = process.env.CHROME ||
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 let FIREFOX = process.env.FIREFOX || '/Applications/Firefox.app/Contents/MacOS/firefox'
 let LIMUT = process.env.LIMUT_URL || 'http://localhost:8000'
-let PORT = 7576 // not 7575, so a mock left running for manual work is not disturbed
+let PORT = parseInt(process.env.PORT || '7576', 10) // not 7575, so a mock left running for manual work is not disturbed. Set it to run scenarios side by side
 
 let passed = 0
 let failed = 0
@@ -453,6 +453,31 @@ let scenarioSlowCompile = async () => {
   d.stop()
 }
 
+let scenarioEditBack = async () => {
+  console.log('\nedit back: undoing an edit while it is still compiling leaves the original on the wall')
+  let SLOW = 5000
+  let d = display.start({ port: PORT, name: 'hub75-check', w: 128, h: 64, failCompile: null,
+                          slowCompile: SLOW, drop: 0, verbose: false })
+  let seen = instrument(d.display)
+  let one = `v1 visualsynth, px=mul{sin{}}, display='localhost:${PORT}'`
+  let two = `v1 visualsynth, px=mul{sin{}}>>mul{cos{}}>>mul{sin{2}}, display='localhost:${PORT}'`
+  let url = `${LIMUT}/draw/hub75/mock/harness.html?code=${encodeURIComponent(one)}` +
+    `&code2=${encodeURIComponent(two)}&runafter2=9000&code3=${encodeURIComponent(one)}&runafter3=2500`
+  await run(url, 30).done
+  let x = d.display
+  let progIds = Array.from(x.progs.keys())
+
+  check('both programs were sent, and compiled', x.progs.size === 2 && Array.from(x.progs.values()).every(p => p.ok),
+    `progs=${x.progs.size}`)
+  check('the original is what is bound', x.layer !== null && x.layer.prog === progIds[0],
+    JSON.stringify({ bound: x.layer && x.layer.prog, progs: progIds }))
+  check('and the abandoned one never was', !seen.events.some(e => e.type === 'layer' && e.prog === progIds[1]),
+    JSON.stringify(seen.events.filter(e => e.type === 'layer')))
+  check('the session survived', x.session !== null)
+
+  d.stop()
+}
+
 let scenarioCommentOut = async () => {
   console.log('\ncomment out: the display is given up when the line is commented, not only on Ctrl-.')
   let d = display.start({ port: PORT, name: 'hub75-check', w: 128, h: 64, failCompile: null, drop: 0, verbose: false })
@@ -674,6 +699,7 @@ let main = async () => {
     restart: scenarioRestart,
     edit: scenarioLiveEdit,
     slowcompile: scenarioSlowCompile,
+    editback: scenarioEditBack,
     comment: scenarioCommentOut,
     blankafterdrop: scenarioBlankAfterDrop,
     idreuse: scenarioIdReuse,

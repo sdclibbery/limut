@@ -42,6 +42,10 @@ struct display {
     renderer *r;              /* NULL when there is no GPU; the daemon still runs */
     cguard    guard;          /* compiles are tried in a child first, so a driver bug cannot kill us */
     int       guardReady;     /* the helper answered a probe compile: it is really guarding, not just alive */
+    /* One program in the helper and at most one waiting, the newest: anything it displaces has
+     * been superseded by a later edit. */
+    prog_entry *compiling, *waiting;
+    double    compileStart;
     output_t  out;
     int       maxTextureSize; /* what /info advertises and what a lut is checked against */
 
@@ -84,10 +88,9 @@ struct display {
 
     /* telemetry (§11) */
     unsigned long long rendered, dropped, stale, held;
-    /* The last program compile, and the part of it spent in the guarded child. The loop is stopped
-     * for the whole of it and the card goes unfed, which is the one stall no clock in this thread
-     * can cover -- see handle_prog and main.c's hold. */
-    double             compileMs, compileGuardMs;
+    /* The last program compile: in the helper while the loop runs on, then this process's own build
+     * and first draw of it. The last two stop the loop, so they are what the wall can feel. */
+    double             compileGuardMs, compileBuildMs, compileDrawMs;
     double             renderMs;
     int                fps;
     unsigned long long fpsMark;
@@ -111,6 +114,9 @@ void display_free(display *d);
 void display_on_text(display *d, ws_conn *c, const char *text, size_t n);
 void display_on_binary(display *d, ws_conn *c, const uint8_t *p, size_t n);
 void display_on_close(display *d, ws_conn *c);
+
+/* Step 1b: collect a finished compile and acknowledge it. */
+void display_compile_poll(display *d);
 
 /* Step 2 of the loop: draw the pending frame, if there is one. */
 void display_draw(display *d);
