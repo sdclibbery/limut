@@ -1,5 +1,5 @@
 // Smooth noise, 2d/3d transforms, kaleidoscope patterns, perpetual zoom, fractals, VHS and JPEG
-// effects, synthwave, lightning, foil, fog, wet ground and rain for visualsynth px chains.
+// effects, synthwave, lightning, foil, fog, wet ground, rain and snow for visualsynth px chains.
 //
 // Value noise interpolates hashed lattice corner values; perlin (gradient) noise interpolates
 // hashed corner gradients, so it is less blocky and signed.
@@ -16,6 +16,11 @@
 set noiseflat1 = {in, scale} -> in*scale >> set{y:0, z:0, w:0}
 set noiseflat2 = {in, scale} -> in*scale >> set{z:0, w:0}
 set noiseflat3 = {in, scale} -> in*scale >> set{w:0}
+
+// Build a point from calculated values. set{} params are not memoised, so a set{} whose params read
+// another calculated set{} multiplies the time each event takes to build; these do not.
+set pxxy = {a, b} -> a*{x:1,y:0,z:0,w:0} + b*{x:0,y:1,z:0,w:0}
+set pxzw = {a, b} -> a*{x:0,y:0,z:1,w:0} + b*{x:0,y:0,z:0,w:1}
 
 // Bilinear value noise over lattice cell i, f the faded fraction. Offsets carry w:0 because an
 // absent alpha reads as 1.
@@ -356,21 +361,19 @@ set vhs = {src, amt:1, t:time} -> vhsh{src, vhswarp{uv, set{t}}, amt, set{t}}
 // The block state jst carries the displacement in x and y, the dct ringing in z and the corruption
 // in w, so jpeg{} computes it once for both stages.
 set jpegrand = {p, k, a, b} -> vhsrand{p.x*k + a, p.y*k + b}
-set jpeggrid = {c, size, te} -> set{
-  x: (c.x/2 + 1/2 + (jpegrand{te, 0.21, 0.7, 0.7} - 1/2)*8/size)*size,
-  y: (c.y/2 + 1/2 + (jpegrand{te, 0.17, 9.1, 9.1} - 1/2)*8/size)*size,
-  z: 0, w: 0}
+set jpeggrid = {c, size, te} -> pxxy{
+  (c.x/2 + 1/2 + (jpegrand{te, 0.21, 0.7, 0.7} - 1/2)*8/size)*size,
+  (c.y/2 + 1/2 + (jpegrand{te, 0.17, 9.1, 9.1} - 1/2)*8/size)*size}
 set jpegspeed = {cell, te} -> 4^(1 - floor{jpegrand{cell, 0.043, te*0.07, 1.9}*3})
 set jpegscale = {cell, tq} -> 2^(floor{jpegrand{cell, 0.037, tq*0.011, 5.3}*3} - 1)
 set jpegbasis = {bl, k, a, b} -> 1 + floor{jpegrand{bl, k, a, b}*3}
 set jpegring = {bl, tc} ->
   floor{cos{tc.x*3.1416*jpegbasis{bl, 0.073, 2.4, 9.2}}*cos{tc.y*3.1416*jpegbasis{bl, 0.073, 7.7, 1.3}}*3 + 1/2}/3
     *max{jpegrand{bl, 0.051, 4.9, 3.3} - 0.6, 0}
-set jpegstd = {bl, ib, sc, act, amt, tq, cr} -> set{
-  x: (jpegrand{bl, 1, tq, 1.7} - 1/2)*0.25*amt*cr/sc,
-  y: (jpegrand{bl, 1, 3.1, tq} - 1/2)*0.25*amt*cr/sc,
-  z: jpegring{bl, (floor{ib*8} + 1/2)/8}*0.6*amt*(0.25 + 0.75*act),
-  w: cr}
+set jpegstd = {bl, ib, sc, act, amt, tq, cr} -> pxxy{
+  (jpegrand{bl, 1, tq, 1.7} - 1/2)*0.25*amt*cr/sc,
+  (jpegrand{bl, 1, 3.1, tq} - 1/2)*0.25*amt*cr/sc}
+  + pxzw{jpegring{bl, (floor{ib*8} + 1/2)/8}*0.6*amt*(0.25 + 0.75*act), cr}
 set jpegsti = {bl, ib, sc, act, amt, tq, hit} -> jpegstd{bl, ib, sc, act, amt, tq, hit*jpegrand{bl, 0.029, tq*0.23, tq*0.41}}
 set jpegstb = {cell, te, tq, sc, bl, ib, act, amt} -> jpegsti{bl, ib, sc, act, amt, tq,
   (jpegrand{cell, 0.031, tq*0.13, te*0.29} < act*amt)*(jpegrand{bl, 0.017, tq*0.37, tq*0.53} < 0.7)}
@@ -383,16 +386,16 @@ set jpegstr = {gr, te, t, amt} -> jpegstc{gr, floor{gr/4}, te, t, amt}
 set jpegste = {c, size, amt, t, te} -> jpegstr{jpeggrid{c, size, te}, te, t, amt}
 set jpegst = {c, size, amt, t} -> jpegste{c, size, amt, t, floor{t*0.13}}
 
-set jpeguvh = {in, jst} -> in >> set{x: id.x - jst.x*2, y: id.y - jst.y*2}
+set jpeguvh = {in, jst} -> in - jst*{x:2,y:2,z:0,w:0}
 set jpeguv = {in:id, amt:1, size:8, t:time} -> jpeguvh{in, jpegst{in, size, amt, set{t}}}
 
 set jpegquant = {v, n} -> floor{v*n + 1/2}/n
-set jpegrgbh = {in, jst, amt} -> in >> vhsyiq >> set{x: id.x + jst.z} >> set{
+set jpegaddring = {q, ring} -> q + ring*{x:1,y:0,z:0,w:0}
+set jpegcorrupt = {q, cr, amt} -> q + (cr > 0)*(
+  pxxy{clamp{q.x + (cr - 1/2)*0.6*amt} - q.x, amt*(q.z - q.y)} + pxzw{amt*(-q.y - q.z), 0})
+set jpegrgbh = {in, jst, amt} -> in >> vhsyiq >> jpegaddring{jst.z} >> set{
     x: jpegquant{id.x, 64 - 50*amt}, y: jpegquant{id.y, 32 - 25*amt}, z: jpegquant{id.z, 32 - 25*amt}}
-  >> set{
-    x: id.x + (jst.w > 0)*(clamp{id.x + (jst.w - 1/2)*0.6*amt} - id.x),
-    y: id.y + (jst.w > 0)*amt*(id.z - id.y),
-    z: id.z + (jst.w > 0)*amt*(-id.y - id.z)}
+  >> jpegcorrupt{jst.w, amt}
   >> vhsfromyiq
 set jpegrgb = {in:id, amt:1, size:8, t:time} -> jpegrgbh{in, jpegst{uv, size, amt, set{t}}, amt}
 
@@ -621,6 +624,52 @@ set rain = {in, amount:1, density:1/2, wind:1/8, speed:1, bright:1, splash:1/4, 
     loop{map:{v,i} -> rainlayer{i, set{fract{t*speed/1024}*1024}, wind, density*amount, h}, 2},
     rainsplashn{puddleground{puddlez{h}}*drops, set{fract{t*rate/256}*256}, amount}*puddlebelow{h}*splash,
     foglight{blur}, rainglint{h, blur}, bright}
+
+//// Snow
+// Falling, tumbling flecks as a single value: 0 on empty space, up to 1 on a near flake. Colour it after.
+//   px=snow>>pal{#000,#8af,#fff}
+//   px=snow{kd.pulse, wind:1/2}>>pal{#000,#fff}
+// One flake per grid cell, each column falling at its own speed. A cell is 3 times as tall as wide and
+// each depth layer is 3 such grids overlaid, so flakes sharing a column are too far apart to look
+// strung together, and each has room to speed up and slow down as it falls.
+// t wraps at 1024, so every rate is a multiple of 1/16 cycle per beat, columns fall in 1/32 rows per
+// beat and rows hash modulo 32, which hides the wrap.
+set snowpt = {in, sc, i, wind} -> pxxy{(in.x + in.y*wind)*sc + i*200.37, in.y*sc/3}
+set snowdrop = {q, ch, tw} -> pxxy{q.x, q.y + tw*(12 + floor{ch.x*9})/32 + ch.y*8}
+set snowcell = {g} -> pxxy{floor{g.x}, floor{g.y}%32}
+
+// The fleck: a disc of radius 1 with its outline pushed about, reaching at most 1.35 from its centre.
+set snowdist = {e, hs} -> length{swflat{e + sin{e.yx*3 + hs*6.28318}/4}}.x
+set snowfleck = {d, soft} -> 1 - smoothstep{d, 1 - soft, 1}
+// flip is the cosine of the tilt out of the frame, about an axis that itself turns.
+set snowturn = {d, ca, sa, r, flip} -> pxxy{(d.x*ca + d.y*sa)/r,
+  (d.y*ca - d.x*sa)/(r*max{abs{flip}, 1/5})}
+set snowtumble = {d, a, r, flip, hs, soft} ->
+  snowfleck{snowdist{snowturn{d, cos{a}, sin{a}, r, flip}, hs}, soft}*(0.4 + 0.6*abs{flip})
+// Drift and jitter share the room left in the cell, so a flake is never cut off at its edge. slant is
+// how much longer than upright the wind makes a flake in the sheared cell; snowunshear undoes the shear.
+set snowunshear = {d, wind} -> pxxy{d.x - d.y*wind, d.y}
+set snowoff = {g, hs, hb, tw, room, sway} -> pxxy{
+  fract{g.x} - 1/2 - room*((hs.x*2 - 1)*(1 - sway/2) + sin{6.28318*(tw*(1 + floor{hb.z*2})/8 + hs.y)}*sway/2),
+  fract{g.y}*3 - 3/2 - (room + 1/2)*(hs.y*2 - 1) - sin{6.28318*(tw*(1 + floor{hb.x*2})/8 + fract{hb.y*7})}/2}
+set snowflake = {g, hs, hb, tw, r, aa, wind, slant, sway, tumble, soft} -> snowtumble{
+  snowunshear{snowoff{g, hs, hb, tw, 1/2 - r*1.35*slant, sway}, wind},
+  6.28318*(tw*(floor{hb.x*5} - 2)/16 + hb.z), r,
+  mix{1, cos{6.28318*(tw*(1 + floor{hb.y*3})/8 + hb.x)}, tumble}, hs, max{soft, aa/r}}
+set snowcellh = {g, hs, hb, tw, aa, amount, size, wind, slant, sway, tumble, soft} ->
+  snowflake{g, hs, hb, tw, min{size*(0.09 + hs.z*0.08), 0.37/slant}, aa, wind, slant, sway, tumble, soft}
+  *clamp{(amount*9/8 - fract{hs.z*7})*8}
+set snowgrid = {g, tw, aa, amount, size, wind, sway, tumble, soft} ->
+  snowcellh{g, pxhash{snowcell{g}, 21}, pxhash{snowcell{g}, 22}, tw, aa, amount, size,
+    wind, sqrt{1 + wind*wind}, sway, tumble, soft}
+set snowlayerq = {q, tw, aa, amount, size, wind, sway, tumble, soft} ->
+  snowgrid{snowdrop{q, pxhash{pxxy{floor{q.x}, 0}, 20}, tw}, tw, aa, amount, size, wind, sway, tumble, soft}
+// fwidth is of the point, not the cell: the cell coordinate jumps at each column.
+set snowlayer = {in, sc, i, tw, amount, size, wind, sway, tumble, soft} ->
+  snowlayerq{snowpt{in, sc, i, wind}, tw, max{fwidth{in.x}, fwidth{in.y}}*sc, amount, size, wind, sway, tumble, soft}
+set snow = {in:id, amount:1/2, t:time, n:3, size:1, wind:1/8, sway:1, tumble:1, soft:1} ->
+  loop{map:{v,i} -> snowlayer{in, 10 + floor{i/3}*15/2, i, set{fract{t/1024}*1024}, amount, clamp{size, 0.01, 2}, wind,
+    clamp{sway, 0, 2}, tumble, soft}/(1 + floor{i/3}/4), n*3-1, fold:{a,v} -> max{a,v}} >> set{a:1}
 
 // Notes: another player's events via notes{}, eg bands{p1}.
 set notecol = {n} -> pal{{h:n.pitch/12}}
