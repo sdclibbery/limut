@@ -12,6 +12,7 @@ define((require) => {
   let predefinedVars = require('predefined-vars')
   let vars = require('vars')
   let mainBus = require('play/main-bus')
+  let parseWarnings = require('expression/parse-warnings')
 
   let parseLinesAndComments = (code) => {
     let state = {
@@ -112,6 +113,7 @@ define((require) => {
       }
       line = acc.join('')
     }
+    parseWarnings.setFromInclude(!!url)
     await parseLine(line, i, parseCode, undefined, url)
     return i
   }
@@ -162,7 +164,10 @@ define((require) => {
   let latestCode
   let updateCode = async (code, options = {}) => {
     system.resume()
-    if (!options.auto) { latestCode = code } // Remember for automatic reruns on section change
+    if (!options.auto) {
+      latestCode = code // Remember for automatic reruns on section change
+      parseWarnings.startUpdate()
+    }
     let gen = ++updateGeneration // Supersedes any update still parsing, so it stops writing into this one's state
     let parse = makeParseCode(gen)
     players.updating = true // Hold continuous players off until every override in the code has been parsed

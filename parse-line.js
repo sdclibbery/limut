@@ -196,7 +196,7 @@ define((require) => {
       sections.addStandardParams(section) // standard active/timing functions; overridable by params below
       let params = parseParams(paramsStr, name)
       // `next` names the section to queue when this one becomes current. A single bare identifier
-      // (next=chorus) is kept as the raw name (like set section.next=X). Anything else (next=(a,b)r)
+      // (next=chorus) is kept as the raw name (like set section.next=X). Anything else (next=[a,b]r)
       // is stored as an expression spec, evaluated to a section name when the section becomes active.
       let nextMatch = paramsStr && paramsStr.match(/(?:^|,)\s*next\s*=\s*([_a-zA-Z]\w*)\s*(?:,|$)/i)
       if (nextMatch) { section.nextName = nextMatch[1].toLowerCase(); delete params.next }
@@ -653,8 +653,9 @@ define((require) => {
   delete sections.instances.foo
 
   // A non-constant next expression is held as a nextSpec, not the raw-name fast path
-  parseLine('section foo, next=(bar,baz)r')
+  parseLine('section foo, next=[sectiona,sectionb]r')
   assert('function', typeof sections.instances.foo.nextSpec)
+  assert(true, ['sectiona','sectionb'].includes(evalParamFrame(sections.instances.foo.nextSpec, {idx:0,count:0}, 0)))
   assert(undefined, sections.instances.foo.nextName)
   delete sections.instances.foo
 

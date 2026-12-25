@@ -16,10 +16,25 @@ define(function(require) {
   let parsePiecewise = require('expression/parse-piecewise')
   let parseUnits = require('expression/parse-units')
   let {pushCallContext,popCallContext} = require('player/callstack')
+  let parseWarnings = require('expression/parse-warnings')
   require('play/nodes/nodes') // Side-effect: register node functions (gain, idnode, parallel, mockaudionode...). The inline tests below use them, so this guarantees they are registered before this module's test block runs, rather than relying on async module load order.
+
+  // Two operands with no operator between them: the later one replaces the earlier. Recorded on the
+  // state, not reported here, so that a speculative parse that gets abandoned takes its record with it.
+  // Never mutate state.dropped: states are copied shallowly.
+  let recordDropped = (state, start, at) => {
+    let dropped = state.dropped || []
+    if (dropped.some(d => d.at === at)) { return } // Reparsed after a rollback
+    state.dropped = dropped.concat({at, dropped:state.str.slice(start, at), next:state.str.slice(at)})
+  }
 
   let expression = (state) => {
     let result
+    let operandStart
+    let startOperand = (at) => {
+      if (result !== undefined) { recordDropped(state, operandStart, at) }
+      operandStart = at
+    }
     let operatorList = []
     let char
     while (char = state.str.charAt(state.idx)) {
@@ -27,11 +42,13 @@ define(function(require) {
       if (char === ' ' || char === '\t' || char === '\n' || char === '\r') { state.idx += 1; continue }
       // piecewise
       if (char == '[') {
+        startOperand(state.idx)
         result = parsePiecewise(state)
         continue
       }
       // chord
       if (char == '(') {
+        startOperand(state.idx)
         let vs = parseArray(state, '(', ')')
         eatWhitespace(state)
         if (vs.length == 1) {
@@ -52,6 +69,7 @@ define(function(require) {
       }
       // map (object) or user defined function
       if (char == '{') {
+        startOperand(state.idx)
         let map = parseMap(state)
         eatWhitespace(state)
         if (state.str.charAt(state.idx) === '-' && state.str.charAt(state.idx+1) === '>') { // user defined function definition
@@ -149,26 +167,31 @@ define(function(require) {
         continue
       }
       // number
+      let at = state.idx
       let n = number(state)
       if (n !== undefined) {
+        startOperand(at)
         n = parseUnits(n, state)
         result = addModifiers(n, parseMap(state))
         continue
       }
       // string
       if (char == '\'') {
+        startOperand(at)
         state.idx += 1
         result = addModifiers(parseString(state), parseMap(state))
         continue
       }
       // pattern string; backticks are equivalent to quotes, but read better for pattern params eg pattern=`0123`
       if (char == '`') {
+        startOperand(at)
         state.idx += 1
         result = addModifiers(parseString(state, '`'), parseMap(state))
         continue
       }
       // colour
       if (char == '#') {
+        startOperand(at)
         state.idx += 1
         result = addModifiers(parseColour(state), parseMap(state))
         continue
@@ -180,6 +203,7 @@ define(function(require) {
       interval = interval || parseInterval(state)
       let v = varLookup(parsed, modifiers, state.context, interval, state.userFunctionArgs, state.inheritedArgs, state)
       if (v !== undefined) {
+        startOperand(at)
         result = addModifiers(v, modifiers)
         result.interval = hoistInterval(interval || result.interval, typeof modifiers === 'object' ? Object.values(modifiers) : undefined)
         continue
@@ -206,6 +230,9 @@ define(function(require) {
       context: context,
     }
     let result = expression(state)
+    if (state.dropped !== undefined) {
+      state.dropped.forEach(({dropped, next}) => parseWarnings.warn(parseWarnings.droppedMessage(context, dropped, next)))
+    }
     return result
   }
 
@@ -2510,6 +2537,25 @@ define(function(require) {
   // r readout, add=countit{x:2}
 
   require('metronome').setCount(savedCountForAudioParamTests) // restore cold-start count (see note above) so ?test doesn't misalign live playback
+
+  { // A value followed by another with no operator is reported; valid syntax stays quiet
+    let savedWarn = parseWarnings.warn
+    let warnings = []
+    parseWarnings.warn = (msg) => warnings.push(msg)
+    let warningsFor = (str) => { warnings = []; parseExpression(str, 'p.add'); return warnings }
+    assert([`p.add: '[1,2]t8' ignored before 'x' (missing operator?). For section timing, put the x before the number: tx8`], warningsFor('[1,2]t8x'))
+    assert([`p.add: '(1,2)' ignored before 'r' (missing operator?)`], warningsFor('(1,2)r'))
+    assert([`p.add: '0.3' ignored before 'w' (missing operator?)`], warningsFor('1+0.3w'))
+    assert([`p.add: 'foo' ignored before '[1]' (missing operator?)`], warningsFor('foo[1]'))
+    assert([`p.add: 'abs' ignored before '(3)}' (missing operator?)`], warningsFor('{x:abs(3)}'))
+    assert(2, warningsFor('1 2 3').length)
+    for (let str of ['[1,2]tx8', '[1,2]xt8@f', '[1,2]r{seed:1}@e', '[1:_[2,1],2:_1]{time}', '[[0,10]:[9,19]]t2', '[1,2]:_8{time}',
+      '(1,2)@f', '{r:1,g:2}', '{x,y:2}->x+y', 'foo{1}*-2', '-foo', '1 - 2', '-[1,2]t', '3/4b', '4#', '-6db', '#f00f', `'a b'`, '`0 1`+` on 8`',
+      'this.foo>1 ?? 2 ?: 3', '(1,2)|3', '[1:!200ms,0]e@s', 'foo . bar', '']) {
+      assert([], warningsFor(str))
+    }
+    parseWarnings.warn = savedWarn
+  }
 
   console.log('Parse expression tests complete')
   }

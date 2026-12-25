@@ -195,12 +195,12 @@ define(function(require) {
   // When a section becomes current, schedule its declared follow-on (its `next` param) as the next
   // section, so the piece sequences itself. Runs after sections.next has been consumed by an advance,
   // so a section that names its own successor (verse->chorus->verse...) keeps looping. A `next`
-  // expression (nextSpec, eg next=(chorus,verse)r) is evaluated to a section name at activation.
+  // expression (nextSpec, eg next=[chorus,verse]r) is evaluated to a section name at activation.
   sections.applyNext = (section, beatCount) => {
     if (!section) { return }
     let name = section.nextName
     // A `set drop next=chorus` override supersedes the declared next. It has been through the normal
-    // param parser, so it is an expression like next=(a,b)r rather than the bare-name literal the
+    // param parser, so it is an expression like next=[a,b]r rather than the bare-name literal the
     // section line special cases — a bare name evaluates to its own text, so the spec path handles it.
     let spec = hasOverride(section, 'next') ? foldOverride(section, 'next', section.nextSpec) : section.nextSpec
     if (spec !== undefined) {

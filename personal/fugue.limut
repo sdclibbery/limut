@@ -1,0 +1,117 @@
+// Techno fugue in C minor: 4 voices, 256 beats at 128bpm = 2 minutes, then silence. Start with the transport stopped.
+// Everything comes from four 8 beat themes that all fit the chords i iv V i, so any voice can take any theme.
+// Each section line is a row of the score: who has which theme (sop alt ten bas), and what is done to it.
+
+include 'preset/techno.limut'
+
+set bpm=128
+set scale=harmonicminor
+
+// THEMES: scale degrees, 1/4 beat steps
+set subj=`"0.04 .04. 5_43 5_3.  4_32 1_-1_ 0__. ...."`
+set cs1=`"2___ __3_ 7_5_ 3_5_  6___ __3_ 2_34 5432"`
+set cs2=`"4___ __4_ 3___ 0___  1___ __1_ 0_4_ ____"`
+set cs3=`".2.0 .4.2 .3.5 .0.3  .4.1 .3.1 .4.2 .0.2"`
+set rest=`.`
+
+// WHAT A SECTION CAN SAY. Anything left out is 0, which is off, or as written
+set or = {v,d} -> v??v?:d                       // d when v is missing or 0
+set key=sx.key                                  // semitones
+set mode=or{sx.mode,harmonicminor}
+set shift=sx.shift                              // scale degrees
+set bend=sx.bend                                // 1 flattens a theme to its rhythm, 2 turns it upside down
+set step=or{sx.step,1/4}                        // 1/2 is half speed
+set window=or{sx.window,8}                      // beats of a theme to play before restarting it
+set harm=sx.reharm??sx.harm?:[0,3,4,0]tx2       // chord roots; a section with its own harm says reharm
+set bright=or{sx.bright,1/2}
+
+// FORM
+section default, length=16, next=expo         // the subject's rhythm, on one note
+  , bas=subj, bend=1, reharm, harm=0, bright=1/8+sx.rise/3
+  , kick=1, hats=sx.rise, bass=1
+section expo, length=32, next=episode
+  , key=[0,7]tx8
+  , sop=[rest,subj,cs1,cs2]tx8
+  , alt=[subj,cs1,cs2,cs3]tx8
+  , ten=[rest,rest,subj,cs1]tx8
+  , bas=[rest,rest,rest,subj]tx8
+  , kick=1, hats=1, bass=1, clap=[0:16,1:16]tx
+section episode, length=16, next=middle       // first half of each theme falling round the circle of fifths
+  , window=4, shift=[0,-1,-2,-3]tx4, mode=[minor:12,harmonicminor:4]tx
+  , reharm, harm=[0,3]tx2+[0,-1,-2,-3]tx4
+  , sop=subj, alt=cs1, ten=cs2
+  , kick=1, hats=1, bass=1, clap=1, pad=1
+section middle, length=32, next=mirror
+  , key=[3,-2,5,0]tx8, mode=[major:16,harmonicminor:16]tx
+  , sop=[rest,subj,cs1,cs2]tx8
+  , alt=[cs1,cs2,rest,subj]tx8
+  , ten=[subj,cs1,cs2,cs3]tx8
+  , bas=[cs3,rest,subj,cs1]tx8
+  , kick=1, hats=1, bass=1, clap=1, ride=1, pad=1
+section mirror, length=32, next=build         // upside down at half speed, so i iv V i becomes i V iv i
+  , bend=2, shift=4, step=1/2, window=16, key=[0,5]tx16
+  , reharm, harm=[0,4,3,0]tx4
+  , sop=[subj,cs2]tx16, alt=[cs1,subj]tx16, ten=[cs2,cs1]tx16
+  , bass=1/2, pad=2
+section build, length=16, next=stretto        // ever shorter bits of the subject over a dominant pedal
+  , window=[4:8,2:4,1:4]tx, shift=[4:7]tx4, reharm, harm=4, bright=1/3+sx.rise*2/3
+  , sop=subj, alt=[cs1,cs3]tx8
+  , kick=[1:14,0:2]tx, hats=sx.rise, bass=[1:14,0:2]tx, roll=sx.rise^2, pad=1
+section stretto {
+  // the alto answers a bar behind and a fifth up, then the tenor piles in with the opening every 2 beats
+  set alt pattern=[rest,subj]tx4+' on 4', root=key+[0,7]tx4
+  set ten pattern=[cs1+' on 8',subj+' on 2']tx16, add+=[0:16,harm:16]tx
+}, length=32, next=finale
+  , key=[0,-5,5,0]tx8, sop=[subj,subj,cs1,subj]tx8, bas=[cs2,cs3,subj,cs2]tx8
+  , kick=1, hats=1, bass=1, clap=1, ride=1, pad=1, bright=2/3
+section finale, length=48, next=coda          // permutation: every column has all four themes
+  , key=[0,-5,0,5,-5,0]tx8
+  , sop=[subj,cs1,cs2,cs3,cs1,subj]tx8
+  , alt=[cs1,subj,cs3,cs2,subj,cs1]tx8
+  , ten=[cs2,cs3,subj,cs1,cs2,cs3]tx8
+  , bas=[cs3,cs2,cs1,subj,cs3,cs2]tx8
+  , kick=1, hats=1, bass=1, clap=1, ride=1, pad=1, bright=2/3
+section coda {
+  // the bass has the whole subject at half speed below its own opening, then everyone in octaves, then C major
+  set bas dur=[1/2:16,1/4:16]tx, add=0, pattern=[subj+' on 16':16,subj+' on 8':8,rest:8]tx
+  set cr pattern=`0 on 16`
+  glory trance (0247) to sx, scale=major, dur=12, oct=(3,4), cutoff=[2/3,1/4]e, decay=1, rel=2, amp=1/4, fx=mix{hall}
+}, length=32, next=silence
+  , window=[2:16,8:16]tx, shift=[0:4,3:4,4:4,0:20]tx
+  , reharm, harm=[0:4,3:4,4:4,0:4,0:2,3:2,4:2,0:10]tx
+  , sop=[subj:24,rest:8]tx, alt=[cs3:16,subj:8,rest:8]tx, ten=[cs2:16,subj:8,rest:8]tx
+  , kick=[1:25,0:7]tx, hats=[1:24,0:8]tx, bass=[1:24,0:8]tx, clap=[1:24,0:8]tx, pad=[1:24,0:8]tx, bright=2/3
+section silence, next=silence
+
+// VOICES
+preset voice multiwave, dur=step, root=key, scale=mode
+  , add=shift-bend*this.value
+  , envelope='simple', att=5ms, fx=mix{chamber}*3/2
+
+sop voice 0, pattern=or{sx.sop,rest}+' on '+window, oct=5, pan=1/3, amp=0.42, rel=1/3
+  , wave1={'saw',detune:0.06}, wave2={'saw',detune:-0.06}
+  , lpf={this.freq*(1+6*bright*[1:!250ms,1/5]e@s),q:4}, echo={3/4,feedback:0.3}, room={1,mix:1/5}
+alt voice 0, pattern=or{sx.alt,rest}+' on '+window, oct=4, pan=-1/3, amp=0.55, rel=1/4
+  , wave1={'square'}, wave2={'square',detune:0.08,amp:1/2}
+  , lpf={this.freq*(1+7*bright*[1:!200ms,1/5]e@s),q:6}, room={1,mix:1/5}
+ten voice 0, pattern=or{sx.ten,rest}+' on '+window, oct=3, pan=-1/8, amp=0.55, rel=1/4
+  , wave1={'saw'}, wave2={'square',detune:12.05,amp:1/3}
+  , lpf={this.freq*(2+8*bright*[1:!200ms,1/5]e@s),q:5}, hpf={120,q:0}, room={1,mix:1/6}
+bas tb303 0, pattern=or{sx.bas,rest}+' on '+window, dur=step, root=key, scale=mode
+  , add=shift-bend*this.value
+  , oct=2, amp*=0.6, cutoff=1/4+bright/2, resonance=0.7, envmod=0.6, accent=1/2, drive=1/16
+
+// RHYTHM SECTION
+sb sub .000, add=harm, root=key, scale=mode, oct=2, amp*=0.35*sx.bass
+pad supersaw 0, dur=2, add=harm+(0,2,4), root=key, scale=mode, envelope='pad', oct=4
+  , amp=0.06*sx.pad, lpf=600+2400*bright, room={2,mix:1/3}, fx=ducka{kd.pre,depth:2/3}
+kd bd909 0..., amp=sx.kick
+hh h909 ..0o., dur=1/4, amp=0.28*sx.hats
+ch h909 0, dur=1/4, amp=[0.12,0.05,0.09,0.05]*sx.hats
+cp cp909 ....0..., dur=1/4, amp=0.4*sx.clap
+rd rc909 ..0., dur=1/4, amp=0.22*sx.ride
+cr cc909 0 on sx, dur=4, amp=0.25*sx.kick
+fill sd909 `0.0. 0.00` to 16, dur=1/4, amp=0.15*sx.clap
+roll sd909 0, dur=1/4, amp=0.25*sx.roll
+
+set main compress={2,gain:3/2}, drive=1/64

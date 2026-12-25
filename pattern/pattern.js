@@ -4,6 +4,7 @@ define(function(require) {
   let parsePattern = require('pattern/parse-pattern.js')
   let {initTimingContext,stepToCount,patternTotalLength} = require('pattern/timing.js')
   let sections = require('section/sections')
+  let {evalParamFrame} = require('player/eval-param')
 
   let expandDefaultFlags = (event) => {
     let sh = event['#'] || 0
@@ -20,6 +21,25 @@ define(function(require) {
     if (long !== 1) { event.long = long }
   }
 
+  // Anchored patterns step in beats relative to their origin, but a dur timevar must see the real beat
+  let shiftDur = (dur, shift) => {
+    if (typeof dur === 'number' || shift === 0) { return dur }
+    return (event, beat) => evalParamFrame(dur, {idx:event.idx, count:event.count + shift}, beat + shift)
+  }
+
+  // Origin that makes the pattern finish at end. The length depends on dur, which can depend on where
+  // the pattern starts, so iterate. If it doesn't settle, durShift still gives a finish exactly at end.
+  let measureFromEnd = (pattern, dur, windowStart, end) => {
+    let origin = windowStart
+    let durShift
+    for (let i = 0; i < 8 && origin !== durShift; i++) {
+      durShift = origin
+      let {finite, total, passLength} = patternTotalLength(pattern, shiftDur(dur, durShift))
+      origin = end - (finite ? total : passLength*Math.ceil((end - windowStart)/passLength))
+    }
+    return {origin, durShift, dur, windowStart, end}
+  }
+
   let root = (patternStr, params) => {
     patternStr = patternStr.trim()
     if (!patternStr) { return () => [] }
@@ -30,10 +50,11 @@ define(function(require) {
     let pattern = parsePattern(state)
     let tc = {}
     let firstInit = true
-    let lengthInfo, lengthDur
+    let measured
     let result = (count) => {
       let dur = param(result.params.dur, 1)
       let origin = 0
+      let durShift
       let end = Infinity
       let windowStart = sections.runStartBeat
       if (pattern.period) {
@@ -51,17 +72,15 @@ define(function(require) {
       } else if (pattern.anchor === 'sectionEnd') {
         if (!pattern.period) { end = sections.runEndBeat(count) }
         if (end === undefined) { tc = {}; return [] }
-        if (lengthInfo === undefined || lengthDur !== dur) {
-          lengthDur = dur
-          lengthInfo = patternTotalLength(pattern, dur)
+        if (measured === undefined || measured.dur !== dur || measured.end !== end || measured.windowStart !== windowStart) {
+          measured = measureFromEnd(pattern, dur, windowStart, end)
+          tc = {} // Measuring stepped the pattern, so it must be repositioned
         }
-        if (lengthInfo.finite) { origin = end - lengthInfo.total }
-        else {
-          let pl = lengthInfo.passLength
-          origin = end - pl*Math.ceil((end - windowStart)/pl)
-        }
+        origin = measured.origin
+        durShift = measured.durShift
         if (tc.origin !== origin) { tc = {origin:origin} }
       }
+      dur = shiftDur(dur, durShift !== undefined ? durShift : origin)
       let rel = count - origin
       if (pattern.anchor !== 'sectionEnd') { rel = Math.max(0, rel) }
       if (rel <= -1) { return [] }
@@ -774,6 +793,24 @@ define(function(require) {
       sections.runStartBeat = 0
       p = root('now 12 on 4', {})
       assert('1 1 2 . .', vals(p, 3, 8)) // now plays immediately, then the window boundary restarts it
+
+      // dur timevars follow the real beat, not the beat within the window
+      let durAt = (f) => ({count}) => f(count)
+      let slowThenFast = durAt(c => c%8 < 4 ? 1 : 1/2)
+      assert('1 2 3 4 12 34 . .', vals(root('1234 on 4', {dur:slowThenFast}), 0, 8))
+      assert('1 2 3 4 12 34 . . 1 2 3 4', vals(root('1234 on 4', {dur:slowThenFast}), 0, 12))
+      assert('. . 1 2 . . . 12', vals(root('12 to 4', {dur:slowThenFast}), 0, 8))
+      p = root('12 to 4', {dur:durAt(c => c < 3 ? 1 : 1/2)}) // dur changes part way through
+      assert([[2.5,1],[3.5,1/2]], p(0).concat(p(1), p(2), p(3)).map(e => [e.count, e.dur]))
+      p = root('12 on 4', {dur:slowThenFast}) // Started mid-window
+      assert('. . . 12 . . .', vals(p, 1, 8))
+      p = root('12 to 4', {dur:durAt(c => c < 2.5 ? 1/2 : 1)}) // Never settles, but still finishes on time
+      assert(4, p(0).concat(p(1), p(2), p(3)).map(e => e.count + e.dur).pop())
+      sections.runStartBeat = 8
+      p = root('12 on sx', {dur:durAt(c => c < 9 ? 1 : 1/2)})
+      assert('1 2 . .', vals(p, 8, 12))
+      sections.runStartBeat = 16
+      assert('12 . .', vals(p, 16, 19))
       sections.runStartBeat = savedStart
     }
     assertSameWhenStartLater(() => root('01 + 23', {dur:3.17}))

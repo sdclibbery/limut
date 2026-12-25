@@ -60,7 +60,11 @@ define(function(require) {
       if (isVarFunctionCall(l, originalR)) { return v } // An explicit callsite is a call: its result is the answer
       r = v
     }
-    r = evalRecurse(r, event,b)
+    if (typeof ml === 'string' && typeof originalR._name === 'string') {
+      r = originalR._name // Looked up by name, so don't eval a var of that name: `set key=sx.key` would recurse forever
+    } else {
+      r = evalRecurse(r, event,b)
+    }
     if (Array.isArray(r)) {
       return r.map(rv => lookupOp(l, rv, event,b,evalRecurse)) // If RHS is a chord, map the lookup of each element
     }
@@ -193,6 +197,28 @@ define(function(require) {
     delete players.instances.p1
   
     assert(0, lookupOp('p1', 'foo', {},2,er))
+
+    { // A var can share the name of the param it reads
+      let {varLookup} = require('expression/parse-var')
+      let key = varLookup('testkey', undefined, {})
+      sections.active = { name:'drop', testkey:7 }
+      sections.instances.drop = sections.active
+      players.instances.p1 = { currentEvent:()=>{ return [{testkey:3}]} }
+      vars.all().testkey = (e,b,evalRecurse) => lookupOp('sx', key, e,b,evalRecurse)
+      assert(7, er(key, {}, 0))
+      vars.all().testkey = (e,b,evalRecurse) => lookupOp('drop', key, e,b,evalRecurse)
+      assert(7, er(key, {}, 0))
+      vars.all().testkey = (e,b,evalRecurse) => lookupOp('p1', key, e,b,evalRecurse)
+      assert(3, er(key, {}, 0))
+      vars.all().testkey = (e,b,evalRecurse) => lookupOp('this', key, e,b,evalRecurse)
+      assert(5, er(key, {testkey:5}, 0))
+      vars.all().testkey = [1,2] // A chord var of that name doesn't duplicate the result
+      assert(7, lookupOp('sx', key, {},0,er))
+      delete vars.all().testkey
+      delete players.instances.p1
+      delete sections.instances.drop
+      sections.active = undefined
+    }
 
     // A named section counts as existing (even with no matching player)
     sections.instances.verse = { name:'verse' }
