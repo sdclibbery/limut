@@ -7,6 +7,7 @@ define(function(require) {
   let sections = {
     instances: {},
     overrides: {},              // section name -> params overridden by `set <name> param=value` lines
+    defaultLayers: [],          // params from `section *` lines, applied under every section's own (see parse-line)
     activeOverrides: undefined, // params overridden by `set section param=value` / `set sx ...` (whichever section is active)
   }
 
@@ -112,7 +113,7 @@ define(function(require) {
   // like any other section. sections.default is a getter onto the live registry object so all
   // existing reads keep resolving to it even after a redefinition swaps the instance.
   sections.makeDefault = () => {
-    let d = { name: 'default', length: 8 }
+    let d = { name: 'default', length: 8, builtInLength: 8 }
     sections.addStandardParams(d)
     return d
   }
@@ -131,6 +132,8 @@ define(function(require) {
   sections.hasBlocks = false // True if the latest parsed code contains any section { ... } block; gates auto reruns on section change
   sections.suppressForce = false // Set during automatic section-change reruns so set section.active/next lines in the code don't refire
 
+  let held = {} // length/repeat resolved from specs for the active section's current run
+
   // Register (or replace) a named section. Rebinds any live pointers (active/next/pendingActive)
   // from the old object to the new one, so a code update that redefines the running section keeps
   // it active with its timing intact instead of leaving those pointers on the stale object.
@@ -145,8 +148,12 @@ define(function(require) {
         // section became active. Carry the resolved value over so it holds for the whole run
         // instead of reverting to the default and re-rolling. Constant params carry no spec, so a
         // genuine length/repeat edit still takes effect immediately.
-        if (section.lengthSpec !== undefined) { section.length = old.length }
-        if (section.repeatSpec !== undefined && old.repeat !== undefined) { section.repeat = old.repeat }
+        // Prefer `held` to the old object: resetDefault has already replaced that for the default section.
+        let run = held.name === name ? held : {}
+        let length = run.length !== undefined ? run.length : old.length
+        let repeat = run.repeat !== undefined ? run.repeat : old.repeat
+        if (section.lengthSpec !== undefined) { section.length = length }
+        if (section.repeatSpec !== undefined && repeat !== undefined) { section.repeat = repeat }
       }
       if (sections.next === old) { sections.next = section }
       if (sections.pendingActive === old) { sections.pendingActive = section }
@@ -182,14 +189,16 @@ define(function(require) {
   sections.resolveActiveParams = (section, beatCount) => {
     if (!section) { return }
     let event = { count: beatCount, idx: 0, _time: beatCount }
+    let resolved = { name: section.name }
     if (section.lengthSpec !== undefined) {
       let v = mainParam(evalParamFrame(section.lengthSpec, event, beatCount))
-      if (typeof v === 'number' && isFinite(v) && v > 0) { section.length = v }
+      if (typeof v === 'number' && isFinite(v) && v > 0) { section.length = resolved.length = v }
     }
     if (section.repeatSpec !== undefined) {
       let v = mainParam(evalParamFrame(section.repeatSpec, event, beatCount))
-      if (typeof v === 'number' && isFinite(v)) { section.repeat = v }
+      if (typeof v === 'number' && isFinite(v)) { section.repeat = resolved.repeat = v }
     }
+    if (section === sections.active) { held = resolved }
   }
 
   // When a section becomes current, schedule its declared follow-on (its `next` param) as the next
@@ -266,6 +275,7 @@ define(function(require) {
 
   sections.gc_reset = () => {
     sections.hasBlocks = false
+    sections.defaultLayers = []
     sections.overrides = {}          // `set` overrides are rebuilt from the code on every update,
     sections.activeOverrides = undefined // so a deleted `set` line stops applying (as for players)
     for (let name in sections.instances) {

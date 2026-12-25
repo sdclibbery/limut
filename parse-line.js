@@ -12,6 +12,7 @@ define((require) => {
   let {operators} = require('expression/operators')
   let operator = require('expression/eval-operator')
   let getInclude = require('includes')
+  let parseWarnings = require('expression/parse-warnings')
 
   let identifierWithWildcards = (state) => {
     let char
@@ -62,6 +63,53 @@ define((require) => {
     if (!str) { return [] }
     let parts = splitOnAll(str, ch)
     return [parts[0], parts.slice(1).join(ch)]
+  }
+
+  // A layer is one section line's own params. Sections are built from layers, not copied from each
+  // other, because the standard params (rise, time etc) close over the section they belong to
+  let parseSectionLayer = (paramsStr, context) => {
+    let layer = { params: parseParams(paramsStr, context) }
+    // A single bare identifier (next=chorus) is kept as the raw name (like set section.next=X). Anything
+    // else (next=[a,b]r) is an expression, evaluated to a section name when the section becomes active.
+    let nextMatch = paramsStr && paramsStr.match(/(?:^|,)\s*next\s*=\s*([_a-zA-Z]\w*)\s*(?:,|$)/i)
+    if (nextMatch) { layer.nextName = nextMatch[1].toLowerCase() }
+    else if (layer.params.next !== undefined) { layer.nextSpec = applyOverride({}, 'next', layer.params.next) }
+    delete layer.params.next
+    return layer
+  }
+
+  let buildSection = (name, builtInLength, layers) => {
+    let section = { name: name, length: builtInLength, builtInLength: builtInLength }
+    sections.addStandardParams(section) // standard active/timing functions; overridable by params below
+    // Compound assignments (eg length*=2) combine with the layers below rather than with any previous
+    // definition, so re-running the same code on every update is idempotent, as it is for player params.
+    for (let layer of sections.defaultLayers.concat(layers)) {
+      for (let k in layer.params) { section[k] = applyOverride(section, k, layer.params[k]) }
+      if (layer.nextName !== undefined || layer.nextSpec !== undefined) {
+        section.nextName = layer.nextName
+        section.nextSpec = layer.nextSpec
+      }
+    }
+    // length/repeat expressions (eg length=[4,8]r, or length*=[1,2]r) are held as specs and
+    // evaluated when the section becomes active; constants fold to numbers and stay put.
+    for (let k of ['length', 'repeat']) {
+      if (typeof section[k] === 'function') { section[k+'Spec'] = section[k]; delete section[k] }
+    }
+    if (section.length === undefined) { section.length = builtInLength } // Hold the default until a length spec resolves
+    return section
+  }
+
+  let parseSectionDefaults = (line) => {
+    let paramsStr = line.replace(/^\*\s*,?\s*/, '')
+    if (paramsStr[0] === '{') { throw `'section *' cannot have a code block; put the lines outside any section instead` }
+    sections.defaultLayers.push(parseSectionLayer(paramsStr, 'section *'))
+    let missed = Object.values(sections.instances).filter(s => s.marked && s._layers).map(s => s.name)
+    if (missed.length > 0) {
+      parseWarnings.warn(`'section *' does not apply to sections defined above it: ${missed.join(', ')}`)
+    }
+    if (!sections.default._layers) { // The built in default section is always defined before any line is parsed
+      sections.define('default', buildSection('default', sections.default.builtInLength, []))
+    }
   }
 
   let parseLine = async (line, linenum, parseCode, suppressLogs, url) => {
@@ -168,6 +216,7 @@ define((require) => {
     }
     if (startsWithSection(line)) {
       line = line.slice(7).trim()
+      if (line[0] === '*') { parseSectionDefaults(line); return }
       // Define a section; the block form `section name { ... }, params` scopes its body lines
       // to the section, so they only take effect while it is the active section
       let paramsStr
@@ -184,37 +233,28 @@ define((require) => {
           while (i+1 < body.length && !isLineStart(body[i+1])) { acc.push(body[i+1]); i++ }
           let cmd = acc.join('')
           if (startsWithSection(cmd)) { throw `Cannot define a section inside a section block` }
-          bodyCommands.push(cmd)
+          bodyCommands.push({cmd, linenum, url})
         }
         sections.hasBlocks = true // Enables automatic code reruns on section change
       } else {
         ;[, paramsStr] = splitOnFirst(line, ',')
       }
-      let name = line.match(/^[_a-zA-Z]\w*/)[0].toLowerCase() // The name is all that precedes the `,`, `{` or end of line
-      let defaultLength = name === 'default' ? 8 : 32 // default length 32 beats (the built-in default section is 8)
-      let section = { name: name, length: defaultLength }
-      sections.addStandardParams(section) // standard active/timing functions; overridable by params below
-      let params = parseParams(paramsStr, name)
-      // `next` names the section to queue when this one becomes current. A single bare identifier
-      // (next=chorus) is kept as the raw name (like set section.next=X). Anything else (next=[a,b]r)
-      // is stored as an expression spec, evaluated to a section name when the section becomes active.
-      let nextMatch = paramsStr && paramsStr.match(/(?:^|,)\s*next\s*=\s*([_a-zA-Z]\w*)\s*(?:,|$)/i)
-      if (nextMatch) { section.nextName = nextMatch[1].toLowerCase(); delete params.next }
-      else if (params.next !== undefined) { section.nextSpec = applyOverride({}, 'next', params.next); delete params.next }
-      // Params are applied over the section defaults, so a compound assignment (eg length*=2)
-      // combines with the default value. Against the defaults rather than any previous definition,
-      // so re-running the same code on every update is idempotent, as it is for player params.
-      for (let k in params) { section[k] = applyOverride(section, k, params[k]) }
-      // length/repeat expressions (eg length=[4,8]r, or length*=[1,2]r) are held as specs and
-      // evaluated when the section becomes active; constants fold to numbers and stay put.
-      for (let k of ['length', 'repeat']) {
-        if (typeof section[k] === 'function') { section[k+'Spec'] = section[k]; delete section[k] }
+      let [, name, baseName] = line.toLowerCase().match(/^([_a-z]\w*)(?:\s+like\s+([_a-z]\w*))?/)
+      let base
+      if (baseName) {
+        base = sections.instances[baseName]
+        if (!base || !base.marked) { throw `Section '${baseName}' not found (section ${name} like ${baseName}); it must be defined above` } // Unmarked is left over from the previous update
       }
-      if (section.length === undefined) { section.length = defaultLength } // Hold the default until a length spec resolves
+      let builtInLength = base ? base.builtInLength : (name === 'default' ? 8 : 32)
+      let baseLayers = ((base && base._layers) || []).map(layer => ({ params: layer.params })) // Not next: it could loop the new section forever
+      let layers = baseLayers.concat(parseSectionLayer(paramsStr, name))
+      let section = buildSection(name, builtInLength, layers)
+      section._layers = layers
+      section._body = ((base && base._body) || []).concat(bodyCommands)
       sections.define(name, section) // register, rebinding active/next pointers if redefining the live section
       if (sections.active && sections.active.name === name) { // Compare by name so the built-in default section matches too
-        for (let cmd of bodyCommands) {
-          await parseLine(cmd, linenum, parseCode, suppressLogs, url)
+        for (let body of section._body) {
+          await parseLine(body.cmd, body.linenum, parseCode, suppressLogs, body.url)
         }
       }
       return
@@ -241,7 +281,7 @@ define((require) => {
   let presetRegex = new RegExp(/^\s*preset\s+[_a-zA-Z]\w*\s+[_a-zA-Z]\w*/, 'i')
   let startsWithPreset = (str) => presetRegex.test(str)
 
-  let sectionRegex = new RegExp(/^\s*section\s+[_a-zA-Z]\w*\s*(,|\{|$)/, 'i')
+  let sectionRegex = new RegExp(/^\s*section\s+(\*|[_a-zA-Z]\w*(\s+like\s+[_a-zA-Z]\w*)?\s*(,|\{|$))/, 'i')
   let startsWithSection = (str) => sectionRegex.test(str)
 
   let playerRegex = new RegExp(/^\s*[_a-zA-Z]\w*\s+[_a-zA-Z]\w*/, 'i')
@@ -288,6 +328,11 @@ define((require) => {
   assert(true, isLineStart('set ( p , a* ) '))
   assert(true, isLineStart('SET P'))
   assert(false, isLineStart('sett '))
+  assert(true, isLineStart('section * a=1'))
+  assert(true, isLineStart('section *'))
+  assert(true, isLineStart('section foo like bar, a=1'))
+  assert(true, isLineStart('section foo like bar {'))
+  assert(true, isLineStart('section like, a=1')) // `like` is still usable as a name
   assert(true, isLineStart('p ping'))
   assert(true, isLineStart('_p _ping'))
   assert(true, isLineStart('p_ ping_'))
@@ -664,6 +709,87 @@ define((require) => {
   assert(undefined, sections.instances.foo.bar) // Redefinition replaces the section
   assert(3, sections.instances.foo.baz)
   delete sections.instances.foo
+
+  { // `section *` defaults and `section x like y`
+    let savedDefaults = sections.defaultLayers
+    let inst = sections.instances
+    let define = (...lines) => {
+      sections.gc_reset()
+      sections.resetDefault()
+      ;['lsa','lsb','lsc'].forEach(n => delete inst[n])
+      lines.forEach(l => parseLine(l))
+    }
+    let next = (s) => [s.nextName, typeof s.nextSpec]
+
+    // built in, then *, then like, then own
+    define('section * a=1, b=1, c=1', 'section lsa, b=2, c=2', 'section lsb like lsa, c=3')
+    assert([1,2,2], [inst.lsa.a,inst.lsa.b,inst.lsa.c])
+    assert([1,2,3], [inst.lsb.a,inst.lsb.b,inst.lsb.c])
+    assert(1, inst.default.a) // Reaches the built in default section
+    assert(8, inst.default.length)
+    define('section lsa')
+    assert(undefined, inst.lsa.a) // Gone when the line is
+    assert(undefined, inst.default.a)
+
+    define('section *, a=1', 'section * a+=2, b=5', 'section lsa, a*=2, b=0', 'section lsb like lsa, a+=1')
+    assert([6,0], [inst.lsa.a,inst.lsa.b]) // 0 is a real value, not a missing one
+    assert([7,0], [inst.lsb.a,inst.lsb.b])
+
+    define('section lsa, a=1', 'section lsb like lsa, b=2', 'section LSC LIKE LSB, c=3')
+    assert([1,2,3], [inst.lsc.a,inst.lsc.b,inst.lsc.c])
+    assert('lsc', inst.lsc.name)
+
+    // length and repeat: constants and expressions replace each other
+    define('section * length=[4,8]r, repeat=2', 'section lsa', 'section lsb, length=16', 'section lsc like lsb, length=[2,3]r, repeat*=2')
+    assert(['function',32,2], [typeof inst.lsa.lengthSpec,inst.lsa.length,inst.lsa.repeat])
+    assert(['undefined',16], [typeof inst.lsb.lengthSpec,inst.lsb.length])
+    assert(['function',4], [typeof inst.lsc.lengthSpec,inst.lsc.repeat])
+    assert('function', typeof inst.default.lengthSpec)
+    define('section lsa, length=12', 'section lsb like lsa, length*=2', 'section lsc like default')
+    assert(24, inst.lsb.length)
+    assert(8, inst.lsc.length)
+
+    // next comes from * but not from the base, and either form replaces the other
+    define('section * next=lsa', 'section lsa, next=[lsb,lsc]r', 'section lsb like lsa', 'section lsc, a=1')
+    assert([null,'function'], next(inst.lsa))
+    assert(['lsa','undefined'], next(inst.lsb))
+    assert(['lsa','undefined'], next(inst.default))
+    define('section * next=[lsb,lsc]r', 'section lsa, next=lsb')
+    assert(['lsb','undefined'], next(inst.lsa))
+    define('section lsa, next=lsb', 'section lsb like lsa')
+    assert([null,'undefined'], next(inst.lsb))
+
+    // The standard params belong to the inheriting section
+    define('section lsa, length=16, a=sx.rise', 'section lsb like lsa')
+    let savedLive = [sections.active, sections.activeStartBeat]
+    sections.active = inst.lsb
+    sections.activeStartBeat = 0
+    assert(1/2, evalParamFrame(inst.lsb.rise, ev(0,8,1), 8))
+    assert(1/2, evalParamFrame(inst.lsb.a, ev(0,8,1), 8))
+    assert(0, evalParamFrame(inst.lsa.rise, ev(0,8,1), 8))
+    ;[sections.active, sections.activeStartBeat] = savedLive
+
+    // The base must be defined above, in this version of the code
+    define()
+    assertThrows("Section 'lsa' not found", async () => parseLine('section lsb like lsa'))
+    assert(undefined, inst.lsb)
+    define('section lsa')
+    sections.gc_reset()
+    assertThrows("Section 'lsa' not found", async () => parseLine('section lsb like lsa'))
+    assertThrows('code block', async () => parseLine('section * {\nset lsx=1\n}'))
+
+    // A late `section *` misses the sections above it, and says so
+    let warned = []
+    let savedWarn = parseWarnings.warn
+    parseWarnings.warn = m => warned.push(m)
+    define('section * a=1', 'section lsa', 'section * a=2', 'section lsb')
+    parseWarnings.warn = savedWarn
+    assert([1,2], [inst.lsa.a,inst.lsb.a])
+    assert(["'section *' does not apply to sections defined above it: lsa"], warned)
+
+    define()
+    sections.defaultLayers = savedDefaults
+  }
 
   // Near misses are not sections; they fall through to player parsing
   assertThrows('not found', async () => parseLine('sections foo 0')) // Keyword misspelt

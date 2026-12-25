@@ -194,6 +194,15 @@ Called every frame from `main.js` (inside a try/catch that reports `Run Error fr
 
 `parse-line.js` extracts `next=` with a regex and stores it as `section.nextName` (lowercased), deleting it from the evalled params — same treatment as `set section.next=X`. This keeps `section verse, next=chorus` referring to the section literally rather than trying to evaluate `chorus` as an expression.
 
+### Layers: `section *` and `section x like y`
+
+`buildSection` in `parse-line.js` applies layers in order: built in length and standard params, `sections.defaultLayers` (from `section *` lines), the `like` base's `_layers` (minus `next`), then the section's own. A layer is one line's unfolded params (`{params, nextName, nextSpec}`). Always rebuild from layers rather than copying a section object, because the standard params close over their own section. `_body` holds the block's commands with the line number and url they came from; the base's come first.
+
+- A `like` base must be `marked`, otherwise it is left over from the previous update and the code would only work second time round.
+- `section *` rebuilds the built in default section unless the code has already defined one (`_layers` is only set on sections the code defined).
+- Errors in a section block are reported inside `parseCommand`, not thrown, or its body lines would be parsed as top level code.
+- `sections.js` keeps the running section's resolved random `length`/`repeat` in `held`, because `resetDefault` replaces the default section object before its line is re-parsed.
+
 ### Standard params (`addStandardParams`)
 
 Every section gets default functions closing over the section + module state: `active`/`in` (1 if this is the active section), `exists` (always 1), `time` (beats elapsed, 0 if inactive), `riser`/`rise` (0→1 fraction through the section, clamped), `fall` (1→0 inverse). All are flagged `.interval = 'frame'` so they re-evaluate every frame and are **not memoised** — essential since their value depends on the live beat and which section is active. They read `section.length` dynamically, so a later length override is honoured. DSL params on the section line override these defaults (e.g. `section foo, riser=[0:1]l`).

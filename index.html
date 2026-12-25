@@ -502,6 +502,21 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
 <p class='sub'><code>length</code> The length of the section in beats. Defaults to 32. When the active section has been playing for this many beats it ends and the next section starts. May be an expression involving random or time vars, eg <code>section drop, length=[4,8]r</code>; it is evaluated when the section becomes active and held for that whole run (all its repeats).</p>
 <p class='sub'><code>next</code> The section to queue when this one becomes active, eg <code>section verse, next=chorus</code>, so the piece sequences itself. An explicit <code>set section.next=name</code> overrides it. Can be an expression, eg <code>next=[drop,verse]r</code>, chosen afresh each time.</p>
 <p class='sub'><code>repeat</code> Times the section plays before advancing, eg <code>section verse, length=8, repeat=4, next=chorus</code>. Each repeat restarts <code>time</code>/<code>riser</code>/<code>fall</code>; block players keep sounding. Default 1. May be an expression (<code>repeat=[1,3]r</code>), evaluated when the section becomes active.</p>
+<h6>Section defaults:</h6>
+<p><code>section * params</code> Default params for every section below it, including the built in <code>default</code>. Compound assignments combine with them.</p>
+<pre>
+  section * kick=1, window=8, harm=[0,3,4,0]tx2
+  section verse, harm=0
+  section drop, kick*=2
+</pre>
+<p>Put it above the sections. A param that isn't given anywhere reads as 0.</p>
+<h6>Basing a section on another:</h6>
+<p><code>section name like base, params</code> Start from all the params of <code>base</code>, except <code>next</code>, and from its code block if it has one. The section's own block lines run after the base's.</p>
+<pre>
+  section drop, length=16, kick=1, bright=sx.rise
+  section finale like drop, length*=2, kick=3/2
+</pre>
+<p>The base must be defined above. Use <code>sx.rise</code> rather than <code>drop.rise</code> in params that will be inherited, so they follow whichever section is playing. <code>set drop ...</code> overrides are not inherited.</p>
 <h6>Standard section functions:</h6>
 <p>Every section (including <code>default</code>) defines these functions. Look them up with <code>section.name</code> (the active section, or <code>sx.name</code>) or <code>drop.name</code> (a named section). Override any of them by giving the section a param of the same name.</p>
 <p class='sub'><code>active</code> 1 when the section is the active section, 0 otherwise.</p>

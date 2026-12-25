@@ -78,8 +78,13 @@ define((require) => {
     return lines
   }
 
-  let sectionBlockStartRegex = /^\s*section\s+([_a-zA-Z]\w*)\s*\{\s*$/i
+  let sectionBlockStartRegex = /^\s*section\s+(\*|[_a-zA-Z]\w*)(?:\s+like\s+[_a-zA-Z]\w*)?\s*\{\s*$/i
   let sectionBlockEndRegex = /^\s*\}/
+
+  let reportParseError = (e) => {
+    consoleOut('🔴 Parse error: ' + e)
+    console.log(e)
+  }
 
   let parseCommand = async (lines, i, url, parseCode) => {
     let line = lines[i]
@@ -114,7 +119,12 @@ define((require) => {
       line = acc.join('')
     }
     parseWarnings.setFromInclude(!!url)
-    await parseLine(line, i, parseCode, undefined, url)
+    try {
+      await parseLine(line, i, parseCode, undefined, url)
+    } catch (e) {
+      if (!blockMatch) { throw e }
+      reportParseError(e) // Throwing would leave the block's body lines to be parsed as normal commands
+    }
     return i
   }
 
@@ -136,8 +146,7 @@ define((require) => {
         try {
           i = await parseCommand(lines, i, url, parse) // Will skip lines that were accumulated
         } catch (e) {
-          consoleOut('🔴 Parse error: ' + e)
-          console.log(e)
+          reportParseError(e)
         }
       }
     }
@@ -220,6 +229,7 @@ define((require) => {
   // TESTS //
   if ((new URLSearchParams(window.location.search)).get('test') !== null) {
     let vars = require('vars').all()
+    let {applyOverrides} = require('player/override-params')
 
     let assert = (expected, actual) => {
       let x = JSON.stringify(expected, (k,v) => (typeof v == 'number') ? (v+0.0001).toFixed(2) : v)
@@ -472,6 +482,65 @@ define((require) => {
       assert(12, sections.getLength(sections.default, 0))
       delete players.overrides.default
       sections.overrides = {}
+
+      // An inheriting section runs the base's block lines, then its own
+      let likeCode = 'section sla {\nset slx=1\nset sly=1\nset slp amp=1\n}, a=1\n'
+        + 'section slb like sla {\nset sly=2\nset slp amp+=2\n}, b=2\nsection slc like slb, c=3'
+      await parseCode(likeCode)
+      assert(undefined, vars.slx) // None active
+      sections.active = sections.instances.slb
+      await parseCode(likeCode)
+      assert([1,2,3], [vars.slx, vars.sly, applyOverrides({}, players.overrides.slp).amp])
+      assert([1,2], [sections.instances.slb.a, sections.instances.slb.b])
+      delete vars.slx
+      delete vars.sly
+      delete players.overrides.slp
+      sections.active = sections.instances.slc // Inherits a block without having one
+      await parseCode(likeCode)
+      assert([1,2], [vars.slx, vars.sly])
+      delete vars.slx
+      delete vars.sly
+      delete players.overrides.slp
+
+      // The block's own player line replaces the base's
+      let likePlayers = 'section sla {\nslq play x, amp=1\nslr play x\n}\nsection slb like sla {\nslq play x, amp=2\n}'
+      await parseCode(likePlayers)
+      sections.active = sections.instances.slb
+      await parseCode(likePlayers)
+      assert([2,true], [players.instances.slq.getEventsForBeat({count:0,time:0,duration:1})[0].amp, !!players.instances.slr])
+      delete players.instances.slq
+      delete players.instances.slr
+      ;['sla','slb','slc'].forEach(n => delete sections.instances[n])
+
+      // `section * {` is one error, and its lines do not leak out as commands
+      sections.active = undefined
+      let errors = []
+      console.log = (m) => { errors.push(m) }
+      savedConsVal = consEl.value
+      await parseCode('section * {\nset slz=9\n}\nsection sld like slnope {\nset slz=9\n}\nset slok=1')
+      console.log = realLog
+      consEl.value = savedConsVal
+      assert(true, errors.some(m => (''+m).includes('code block')))
+      assert(true, errors.some(m => (''+m).includes("Section 'slnope' not found")))
+      assert(undefined, vars.slz)
+      assert(1, vars.slok) // Carries on after the block
+      delete vars.slok
+
+      // A random length keeps the value it resolved to when the code is re-run, default section included
+      for (let line of ['section default, length=[5,5]r', 'section * length=[5,5]r']) {
+        sections.gc_reset()
+        sections.resetDefault()
+        await parseCode(line)
+        sections.active = sections.default
+        sections.resolveActiveParams(sections.default, 0)
+        assert(5, sections.default.length)
+        sections.gc_reset()
+        sections.resetDefault()
+        await parseCode(line)
+        assert(5, sections.default.length)
+      }
+      sections.gc_reset()
+      sections.resetDefault()
 
       sections.active = savedActive
       sections.hasBlocks = false
