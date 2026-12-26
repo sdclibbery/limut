@@ -2,8 +2,6 @@
 =================================================================================================================================
 =================================================================================================================================
 Claude fugue issues
-  B. Section defaults: a line like section * kick=1, window=8 that every section inherits, plus section finale like middle, …. This fixes items 1
-     and 7.
   C. Pattern transforms: subj invert 4, subj reverse, subj stretch 2, subj up 3. I faked inversion with add arithmetic, and I found no way to do
      reverse.
   D. A phrase type: store a pattern together with its dur, so pattern=[subj,cs1]tx8 works without joining strings or double quotes.
