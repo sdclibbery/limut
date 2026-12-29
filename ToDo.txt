@@ -1,6 +1,7 @@
 =================================================================================================================================
 =================================================================================================================================
 =================================================================================================================================
+!Limut bug, not fixed: max{x,0} ignores the 0, so it doesn't stop values going negative
 Claude fugue issues
   C. Pattern transforms: subj invert 4, subj reverse, subj stretch 2, subj up 3. I faked inversion with add arithmetic, and I found no way to do
      reverse.
