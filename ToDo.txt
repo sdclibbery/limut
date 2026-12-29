@@ -2,7 +2,6 @@
 
 
 ==== NOW: bugs that bite, or quick wins ====
-* max{x,0} ignores the 0, so doesn't stop values going negative (min too). getArrayFromValues in aggregators.js stops at the first falsy arg
 * delay=(0,{1/2,add:this.add+2}) is too much recursion. Also {1/2,add+:2} is silently ignored; really want that syntax for modifying from delay overrides
 * p.add is wrong if it uses this. ; evals this against the reading player's event, not p's:  p ping 0, foo=[0,1,2,3]t1, add=this.foo \ r readout 0, add=p.add
 * set lpf9=lpf then osc.saw>>lpf9{300} fails with non-finite param; aliasing a node function should work

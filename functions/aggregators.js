@@ -13,8 +13,8 @@ define(function(require) {
       let key = 'value'+index
       index++
       v = args[key]
-      if (v) { result.push(v) }
-    } while (v)
+      if (v !== undefined) { result.push(v) }
+    } while (v !== undefined)
     return result
   }
   
@@ -87,6 +87,10 @@ define(function(require) {
     assert(0, getAggregator('min')([]).value)
     assert(0, getAggregator('max')([]).value)
     assert(2, getAggregator('max')(2).value)
+    assert(0, getAggregator('max')({value:-1,value1:0}).value)
+    assert(5, getAggregator('max')({value:-1,value1:0,value2:5}).value)
+    assert(0, getAggregator('min')({value:3,value1:0}).value)
+    assert(3, getAggregator('count')({value:1,value1:0,value2:0}).value)
     assert(0, getAggregator('first')([]).value)
     assert(0, getAggregator('last')([]).value)
     assert(0, getAggregator('count')([]).value)

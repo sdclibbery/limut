@@ -22,8 +22,8 @@ define(function(require) {
       let key = 'value'+index
       index++
       v = args[key]
-      if (v) { result.push(v) }
-    } while (v)
+      if (v !== undefined) { result.push(v) }
+    } while (v !== undefined)
     return result
   }
   
