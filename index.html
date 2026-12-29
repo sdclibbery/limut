@@ -299,7 +299,6 @@
     <div style="margin-top:8px;">
       Timing: <span id="beat-latency-readout" class="meter"> </span>
       Visual: <span id="visual-readout" class="meter"> </span>
-      Limiter: <span id="compressor-readout" class="meter"> </span>
       <span id="audio-readout-holder" style="display:none">Audio: <span id="audio-readout" class="meter"> </span></span>
     </div>
   </div>
@@ -397,13 +396,12 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
 </div>
 <h4 onclick="toggleAccordion('accordion-indicators')" class="accordion"> Indicators</h4>
 <div id="accordion-indicators" class="closed">
-  <p><b>Level</b> VU meter for the output level. Adjust <code>set main amp</code> or the level slider so it just touches red at its loudest. Shows one channel if the mix is mono.</p>
+  <p><b>Level</b> VU meter for the output level. Adjust <code>set main amp</code> or the level slider so it just touches red at its loudest: there is no limiter on the output, so anything louder distorts. Shows one channel if the mix is mono.</p>
   <p><b>Beat</b> Audio beat count, plus section info: active section, count through it, current <code>repeat</code>, and next queued section.</p>
   <p><b>Timing</b> How late each beat was scheduled. Measured on the main thread, so it turns red when drawing and scheduling can't keep up (heavy visuals, screen recording), not when the audio is too expensive. For audio load use the <b>Audio</b> meter, or <code>limutAudio.stats()</code> in the console for the live worklet voice count (<code>superosc</code>, <code>chaos</code>, <code>pwm</code>).</p>
   <p><b>Visual</b> Green when the framerate keeps up with 60 fps; red when struggling, which may cause visual glitches.</p>
   <p><b>Audio</b> Audio thread load: the fraction of each audio callback's time budget used. Red as it nears full, when you will hear clicks and dropouts. All synths share one audio thread regardless of CPU cores. Hover for details. Usual causes: many <code>superosc</code> voices (<code>unison</code> multiplies the cost), <code>chaos</code> or <code>pwm</code> voices, long <code>rel</code>, big <code>room</code>/<code>echo</code> on many players.</p>
   <p class='sub'>Desktop (Electron) build only.</p>
-  <p><b>Limiter</b> Red when the internal limiter is active. It sits before <code>main amp</code> and the VU meter, so if it lights up, lower <code>amp</code> on individual players and raise <code>main amp</code> to compensate.</p>
 </div>
 <h4 onclick="toggleAccordion('accordion-console')" class="accordion"> Console</h4>
 <div id="accordion-console" class="closed">
@@ -1632,6 +1630,8 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
 <p><code>fuzz{amount:1/2, level:1/24}</code> Drive with one control: 0 clean, then overdrive, distortion, and fuzz at 1. Loudness stays roughly level as <code>amount</code> changes, so it can be animated: <code>g guitar 0, fx=fuzz{[0,1]l8@f}&gt;&gt;cabinet</code>. The fuzz and the loudness match only depend on the input being near <code>level</code> (a typical single synth note): a louder player (chords, high <code>amp</code>) comes out fuzzier but no louder, a quieter one cleaner and louder, so set <code>level</code> to match. <code>autofuzz</code> does this for you.</p>
 <p><code>gatedverb{length:1/4b, fade:0.05, rise:0, hpf:200}</code> 80s gated reverb: a flat dense tail cut off sharply after <code>length</code>. <code>rise</code> swells the tail before the cut. Wet only, eg <code>s play ..o., fx=mix{gatedverb,3/4}</code>.</p>
 <p><code>grain{ratio, length:0.03, phase:0, max}</code> Granular grain: replays recent audio at the pitch <code>ratio</code>, with windows of <code>length</code> seconds. <code>phase</code> (0 to 1) staggers grains; two grains at phases p and p+1/2 overlap seamlessly. <code>max</code> overrides the max delay (default length*16).</p>
+<p><code>master{amount:1/2, tone:0db, push:0db}</code> Finishing chain for the whole mix: <code>set main fx=master</code>. <code>amount</code> is glue compression, from 0 (none) to 1 (dense), at roughly constant loudness. <code>tone</code> tilts the EQ, positive is brighter. <code>push</code> makes it louder by driving a soft clipper that keeps peaks below 0dB, eg <code>set main fx=master{3/4, push:3db}</code>. Adds no latency.</p>
+<p class='sub'>It comes after <code>main</code>'s own <code>amp</code>, so raising that also drives it harder; use the level slider to change only the volume.</p>
 <p><code>multiband{{i,centre}->..., count:3}</code> Split into <code>count</code> log-spaced bands, process each through the chain built by the callback (given band index <code>i</code> and <code>centre</code> frequency), and sum. Left unprocessed the bands sum back to the input exactly.</p>
 <p class='sub'><code>multiband{{i,centre}->..., 8}</code> The band count arg can be positional (second, as in <code>series</code>) instead of being named.</p>
 <p class='sub'><code>multiband{count:3}</code> With no callback the bands are simply split and recombined (a no-op), useful as a starting point.</p>

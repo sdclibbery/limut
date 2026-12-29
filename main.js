@@ -144,7 +144,6 @@ define(function(require) {
   // Update
   let vuMeterL = vuMeter(document.getElementById('vu-meter-l').style)
   let vuMeterR = vuMeter(document.getElementById('vu-meter-r').style)
-  let limiterReadout = readoutColor(document.getElementById('compressor-readout').style)
   let audioReadout = document.getElementById('audio-readout')
   let audioReadoutColor = readoutColor(audioReadout.style)
   let audioReadoutHolder = document.getElementById('audio-readout-holder')
@@ -287,7 +286,6 @@ define(function(require) {
     sectionButtons.update() // Per frame (not per beat) so new sections and clicks show immediately; diffs internally
     vuMeterL(system.meter('L'), -30, 0)
     vuMeterR(system.meter('R'), -30, 0)
-    limiterReadout(-system.limiterReduction(), 0, 10)
     if (!!beat || tickCount % 20 == 0) {
       // Beat scheduling jitter. Labelled "Timing", not "Audio": beats fire from this
       // rAF loop, so this measures the main thread keeping up, not the audio thread -

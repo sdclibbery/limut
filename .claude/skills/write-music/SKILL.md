@@ -558,6 +558,7 @@ depth down to match. `keytar` in `preset/synth.limut` is the worked example.
 Wet-path effects (wrap in `mix{}` for dry signal, eg `fx=mix{gatedverb,3/4}`; don't write `{dry, fx*0.7}`):
 
 - `echo{time:1/8b,feedback:0.7,max}` - echo with feedback and dry path
+- `master{amount:1/2,tone:0db,push:0db}` - glue compression, tilt EQ and soft clip ceiling for the whole mix: `set main fx=master` (not in `mix{}`)
 - `pingpong{time:1/4b,feedback:0.7}` - stereo ping-pong delay
 - `reverb{length:1b,curve:3}` - convolution reverb
 - `flanger{control:[0,1]l8@f,feedback:0,lo:0.0005,hi:0.007}` - flanger

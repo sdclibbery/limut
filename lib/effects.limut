@@ -212,3 +212,15 @@ set ott = {depth:1, count:3, trim:1} -> multiband4{
   {i,centre} -> compressor{threshold:-30db, ratio:12*depth, att:2ms, rel:60ms, knee:6db},
   count
 } * trim /3
+
+// Final mix chain: tilt EQ, glue compression, then a soft clip ceiling at 0dB. No node here has any
+// latency: compress{} would add 6ms, and an oversampled shaper 4ms and overshoot of the ceiling.
+// The compressor's curve is fixed (-14dB threshold, 3:1), so amount blends its gain reduction and
+// stays animatable. The make-up gain is fitted to hold the level of a full mix peaking near 0dB.
+set master = {amount:1/2, tone:0db, push:0db} ->
+  bwhpf{25} >> tilt{tone} >>
+  let{masterenv, peakfollower{20ms, rel:200ms}} >>
+  gain{1 - (masterenv >> gain{1/4}
+    >> shaper{ {x} -> 1 - (1+(20*x)^2)^(-1/3), samples:4097, oversample:'none' } >> gain{amount})} >>
+  gain{push/(1 - amount/3)/4} >>
+  shaper{ {x} -> 4*x/(1+(4*x)^8)^(1/8), samples:4097, oversample:'none' }

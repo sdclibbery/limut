@@ -160,21 +160,9 @@ system.disconnectAt = (time, nodes) => {
   }, 100+(time - system.audio.currentTime)*1000)
 }
 
-system.limiter = system.audio.createDynamicsCompressor()
-system.limiter.ratio.value = 20
-system.limiter.threshold.value = 0
-system.limiter.release.value = 0.05
-system.limiter.attack.value = 0.001
-system.limiter.knee.value = 0
-system.limiterReduction = () => {
-  if (!system.limiter) { return 0 }
-  return system.limiter.reduction
-}
-
-system.vcaMainAmp.connect(system.limiter)
-system.limiter.connect(system.analyser)
-system.limiter.connect(system.meterSplitter)
-system.limiter.connect(system.audio.destination)
+system.vcaMainAmp.connect(system.analyser)
+system.vcaMainAmp.connect(system.meterSplitter)
+system.vcaMainAmp.connect(system.audio.destination)
 
 // TESTS //
 if ((new URLSearchParams(window.location.search)).get('test') !== null) {

@@ -38,7 +38,7 @@ Drop a file at `verify-<thing>.html` at the repo root, alongside `index.html`. R
    <canvas id="canvas"></canvas><canvas id="text-canvas"></canvas>
    <input id="main-amp-slider" type="range" min="0" max="2" step="0.01" value="1">
    <div id="vu-meter-l"></div><div id="vu-meter-r"></div>
-   <div id="compressor-readout"></div><div id="beat-latency-readout"></div>
+   <div id="beat-latency-readout"></div>
    <div id="visual-readout"></div><div id="beat-readout"></div>
    <div id="beat1-readout"></div><div id="beat2-readout"></div><div id="beat3-readout"></div>
    <div id="clock"></div>
@@ -214,7 +214,7 @@ see either one, so never report "no leak" on liveness evidence alone.
 
 **Reverse-BFS from `destination` must be seeded from `system.vcaMainAmp`.** If you patch
 `AudioNode.prototype.connect` from the console, the static tail
-(`vcaMainAmp -> limiter -> destination`, wired at `play/system.js` module-load time) was
+(`vcaMainAmp -> destination`, wired at `play/system.js` module-load time) was
 connected before your patch, so `destination` has zero recorded incoming edges and the
 walk returns 0 no matter what is playing. Get the module via the AMD global
 `requirejs('play/system')` — in Electron, bare `require` may be Node's.
