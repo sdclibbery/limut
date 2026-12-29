@@ -608,7 +608,7 @@ Example: `` b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, res
 `trance` - classic supersaw lead (default `add=(0,2)`). Controls: `cutoff`, `decay`, `detune` (all 0-1).
 
 ### Techno (`include 'preset/techno.limut'`)
-Includes 909, 303, trance libraries. Audio: `hollow`, `tinbass` (cutoff), `sweep` (cutoff), `robot`, `techbass` (cutoff, decay), `growl`
+Includes 909, 303, trance libraries. Audio: `hollow`, `tinbass` (cutoff), `sweep` (cutoff), `robot`, `techbass` (cutoff, decay), `techlead` (cutoff, bite, dirt, vibrato), `growl`
 
 ### House (`include 'preset/house.limut'`)
 Includes 909, 303, trance libraries. Audio: `m1organ` (cutoff), `reese` (cutoff, detune), `donk` (cutoff, decay), `didgeridoo`

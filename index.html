@@ -2027,6 +2027,13 @@ v1 visualsynth, px=sd3march{scene}&gt;&gt;sd3lit{scene, shadow:sd3shadow{scene},
 <p class='sub'><code>cutoff</code> Cutoff control 0 to 1; defaults to an LFO sweep. Set the filter cutoff. Higher values give a brighter sound.<br/></p>
 <p class='sub'><code>decay</code> Decay control 0 to 1; defaults to an LFO sweep. Set the filter envelope decay time. Higher values take longer to decay.<br/></p>
 </p>
+<p><code>techlead</code> Biting hard sync lead on <code>superosc</code>, darker when played softly. Plays at <code>oct=4</code>, <code>dur=1/4</code>. It has <code>glide</code>, so set <code>glide=0</code> for chords.
+  The following custom control params are available, and all act on held notes. For playing live, wire controllers to them, eg <code>l techlead avw2, cutoff+=this.press/2, bite+=avw2.ribbon/2, vibrato+=avw2.f1, addc+=avw2.bend*2</code><br/>
+<p class='sub'><code>cutoff</code> Filter cutoff, 0 to 1; default 1/2. Higher is brighter.<br/></p>
+<p class='sub'><code>bite</code> Hard sync amount, 0 to 1; default drifts slowly (<code>[0.2:0.5]n8@s</code>). 0 is a plain saw, higher values scream. Scaled by <code>vel</code>.<br/></p>
+<p class='sub'><code>dirt</code> Overdrive, 0 to 1; default 1/2.<br/></p>
+<p class='sub'><code>vibrato</code> Vibrato depth in semitones; default 0.15. Fades in on longer notes.<br/></p>
+</p>
 <p><code>tinbass</code> Flanged bass</p>
 <p class='sub'><code>cutoff</code> Cutoff control 0 to 1; defaults to 1/2.<br/></p>
 </div>

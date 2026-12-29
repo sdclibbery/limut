@@ -34,6 +34,23 @@ preset techbass saw
   , decay=[1/8:3/4]l8
   , cutoff=[0:1]l4
 
+preset techlead superosc
+  , oct=4, dur=1/4, glide=60ms, addc=wow/4
+  , envelope='full', att=3ms, dec=1/4, sus={level:3/4}, rel=1/8
+  , wavetable={'sample/wt64/PWN_SAW.WAV'}, unison={3,detune:1.006}
+  , wt=this.bite/4
+  , sync=5^(this.bite*this.vel*4/3*[1:!400ms,1/2]e@s)
+  , lpf={2*this.freq+100*2^(5*this.cutoff+5/2*this.vel+this.bite)*[1:!300ms,1/3]e@s, poles:4, q:8}
+  , hpf={100,q:0} // hard sync makes DC
+  , drive={1/8,gain:4^(this.dirt+this.vel-3/4)}
+  , vib={5.5hz,delay:1/2,depth:this.vibrato}
+  , echo={3/4,feedback:0.3}, room={1/2,hpf:500,mix:1/3}
+  // Controls
+  , cutoff=1/2
+  , bite=[0.2:0.5]n8@s
+  , dirt=1/2
+  , vibrato=0.15
+
 preset psy multiwave
   , envelop='organ', oct=4, amp*=3/2, dur=1/4
   , wave1={'saw'}
