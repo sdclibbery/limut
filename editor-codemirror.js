@@ -24,6 +24,11 @@ define(function(require) {
     editor.setValue(localStorage.getItem('limut-code') || '')
     editor.on('change', () => localStorage.setItem('limut-code', editor.getValue()))
   }
+  window.addEventListener('resize', () => { // eg phone keyboard opening
+    if (!editor.hasFocus()) { return }
+    editor.refresh()
+    editor.scrollIntoView(null)
+  })
   let changeListeners = []
   let applyingRemote = false
   editor.on('change', (cm, changeObj) => {

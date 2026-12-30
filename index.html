@@ -2,9 +2,13 @@
 <html>
 <head>
   <title>LiMuT</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta charset="UTF-8">
   <style>
+    html {
+      --toolbar-space: 60px;
+      scroll-padding-top: var(--toolbar-space); /* Keep the caret clear of the sticky toolbar */
+    }
     body {
       font-family: helvetica, arial;
       background: #202830;
@@ -26,7 +30,6 @@
       top: 0;
       left: 0;
       z-index: 999;
-      width: 100%;
     }
     .widget {
       color: #ddd;
@@ -44,6 +47,7 @@
     }
     .code {
       height: 400px;
+      max-height: calc(100dvh - var(--toolbar-space)); /* Fit below the toolbar when a phone keyboard is up */
       margin-bottom: 8px;
       max-width: 100%;
       font-size: 1.2em;
@@ -55,8 +59,8 @@
       font-family: courier, mono, monospace;
       font-size: 1.5em;
       color: #e0e0e0;
-      width: 100%;
-      max-width: 100%;
+      box-sizing: border-box;
+      width: calc(100% - 4px); /* Allow for the .widget margin */
       background: transparent;
       border-radius: 4px;
       border-style: solid;
@@ -146,13 +150,12 @@
     .info {
       width: 100%;
       max-width: 100%;
+      overflow-wrap: anywhere;
     }
     .closed {
       display: none;
     }
     pre {
-      width: 100%;
-      max-width: 100%;
       overflow-x: auto;
     }
     #accordion-examples pre {
@@ -237,6 +240,10 @@
       vertical-align: middle;
       cursor: ew-resize;
       touch-action: none;
+    }
+    @media (max-width: 600px) {
+      html { --toolbar-space: 90px; } /* The toolbar can wrap to two rows */
+      body { margin: 2px; }
     }
   </style>
   <link rel="stylesheet" href="codemirror/codemirror.css">
