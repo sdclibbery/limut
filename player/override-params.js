@@ -31,17 +31,21 @@ define(function(require) {
     return result
   }
 
+  // An fx inside a map has no param string, so parse-map.js leaves its source on the value
+  let fxString = (value) => (value !== undefined && value !== null && value._fxSource) || ''+value
+
   let applyOverride = (params, param, override) => {
     if (isOverride(override)) {
       if (param === 'fx') {
         params._fxString = override.reduce((orig, over) => {
+          let overString = over.string !== undefined ? over.string : fxString(over.value)
           let opName = !!over.operator ? over.operator.name : ''
           if (opName === 'setOp') {
-            return over.string
+            return overString
           } else {
-            if (orig === undefined) { return over.string }
+            if (orig === undefined) { return overString }
             if (opName === 'connectOp') { opName = '>>' }
-            return orig + opName + over.string
+            return orig + opName + overString
           }
         }, params._fxString || params.fx)
       }
@@ -51,7 +55,7 @@ define(function(require) {
         return applyOperator(over.operator, orig, over.value)
       }, params[param])
     } else {
-        if (param === 'fx') { params._fxString = ''+override }
+        if (param === 'fx') { params._fxString = fxString(override) }
         return override
     }
   }

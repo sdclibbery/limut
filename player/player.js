@@ -13,7 +13,8 @@ define((require) => {
   var expandChords = require('player/expand-chords')
   let {evalParamFrame} = require('player/eval-param')
   let {mainParam,mainParamUnits,subParam} = require('player/sub-param')
-  let {applyOverrides,applyOverridesInPlace} = require('player/override-params')
+  let {applyOverride,applyOverrides,applyOverridesInPlace,combineOverride,newOverride} = require('player/override-params')
+  let {operators} = require('expression/operators')
   let {clearCallTree} = require('player/callstack')
   let consoleOut = require('console')
   let {xmur3} = require('functions/rand')
@@ -92,8 +93,26 @@ define((require) => {
     event.count = newCount
   }
 
+  // `{add+:2}` arrives keyed 'add+' (expression/parse-map.js); make it an override as `set p add+=2` would
+  let opKeyRegex = /^(.+?)(>>|[-+*\/%^])$/
+  let mapToOverrides = (map) => {
+    if (typeof map !== 'object') { return map }
+    let hasOpKey = false
+    for (let k in map) { if (opKeyRegex.test(k)) { hasOpKey = true; break } }
+    if (!hasOpKey) { return map }
+    let result = {}
+    for (let k in map) {
+      let match = opKeyRegex.exec(k)
+      if (!match) { result[k] = map[k]; continue }
+      let name = match[1]
+      if (name === 'value' || name === '_time') { continue } // value is the main param here, not an event param
+      result[name] = combineOverride(result[name], newOverride(map[k], operators[match[2]]))
+    }
+    return result
+  }
+
   let applyDelay = (event, beat) => {
-    let dp = evalParamFrame(event.delay, event, event.count, {evalToObjectOrPrimitive:true})
+    let dp = mapToOverrides(evalParamFrame(event.delay, event, event.count, {evalToObjectOrPrimitive:true}))
     let d = evalParamFrame(mainParamUnits(dp, 'b', 0), event, event.count)
     event._time += d*beat.duration
     event.count += d
@@ -102,7 +121,7 @@ define((require) => {
   }
 
   let expandSingleStutterEvent = (event) => {
-    let sp = evalParamFrame(event.stutter, event, event.count, {evalToObjectOrPrimitive:true})
+    let sp = mapToOverrides(evalParamFrame(event.stutter, event, event.count, {evalToObjectOrPrimitive:true}))
     let s = Math.max(Math.floor(evalParamFrame(mainParam(sp, 1), event, event.count)), 1)
     if (s == 1) {
       event.stutter = undefined // prevent re-firing on subsequent recursive passes
@@ -113,7 +132,7 @@ define((require) => {
     let overrides = sp
     if (typeof sp === 'object') {
       if (sp.dur !== undefined) {
-        let d = evalParamFrame(sp.dur, event, event.count)
+        let d = evalParamFrame(applyOverride({dur: event.dur / s}, 'dur', sp.dur), event, event.count)
         durOverride = mainParamUnits(d, 'b', 0)
       }
       overrides = {}
@@ -133,12 +152,12 @@ define((require) => {
       e.stutter = undefined // clear before overrides; an override map / lambda result can then set a new stutter for the next recursive pass
       if (i > 0) {
         if (typeof sp === 'object') {
-          applyOverridesInPlace(e, overrides)
+          for (let n = 0; n < i; n++) { applyOverridesInPlace(e, overrides) } // Repeated so that operators accumulate from copy to copy
         }
         lambdas.forEach(fn => {
           let lambdaResult = fn(e, e.count, evalParamFrame, {value: i})
           if (lambdaResult && typeof lambdaResult === 'object' && !Array.isArray(lambdaResult)) {
-            applyOverridesInPlace(e, lambdaResult)
+            applyOverridesInPlace(e, mapToOverrides(lambdaResult))
           }
         })
       }
@@ -772,6 +791,45 @@ define((require) => {
   // Self-perpetuating-looking stutter override terminates because sp=2 is primitive: only i=1 of outer gets stutter=2, inner expansion has no further override
   es = player('p', 'test', '0', 'stutter={2, stutter:2}').getEventsForBeat({time:0, count:0, duration:1})
   assert(3, es.length)
+
+  // Operator subparams modify the event's param instead of replacing it
+  {
+    let beat0 = {time:0, count:0, duration:1}
+    let play = (params) => player('p', 'test', '0', params).getEventsForBeat(beat0)
+    let vals = (params, k) => play(params).map(e => evalParamFrame(e[k], e, e.count))
+    assert([1,3], vals('add=1, delay=(0,{1/2,add+:2})', 'add'))
+    assert([0,1/2], play('add=1, delay=(0,{1/2,add+:2})').map(e => e._time))
+    assert([undefined,2], vals('delay=(0,{1/2,add+:2})', 'add'))
+    assert([3], vals('foo=6, delay={1/2,foo*:1/2}', 'foo'))
+    assert([3], vals('foo=6, delay={1/2,foo/:2}', 'foo'))
+    assert([4], vals('foo=6, delay={1/2,foo-:2}', 'foo'))
+    assert([12,14], vals('foo=[10,20]t1, delay={0,foo+:(2,4)}', 'foo'))
+    assert([15], vals('foo=[0,10]l1@f, delay={1/2,foo+:10}', 'foo'))
+    assert([{value:300,q:10}], vals('foo={300,q:5}, delay={1/2,foo.q*:2}', 'foo'))
+    assert([3], vals('foo=7, delay={1/2,foo:1,foo+:2}', 'foo'))
+    assert([1/2], play('delay={1/2,value+:1}').map(e => e._time))
+    assert([1/4], play('dur=1/2, delay={0,dur*:1/2}').slice(0,1).map(e => e.dur))
+
+    assert([0,2,4,6], vals('add=0, stutter={4,add+:2}', 'add'))
+    assert([1,1/2,1/4], vals('foo=1, stutter={3,foo*:1/2}', 'foo'))
+    assert([1,5,5], vals('foo=1, stutter={3,foo:5}', 'foo'))
+    assert([1,2,3], vals('foo=1, stutter={3,{i}->{foo+:i}}', 'foo'))
+    assert([0,1/8,1/4,3/8], play('stutter={4,dur*:1/2}').map(e => e._time))
+    assert([1/8,1/8], play('stutter={2,dur*:1/4}').map(e => e.dur))
+    assert([1,11,111], vals('foo=1, stutter={2,foo+:10,stutter:{2,foo+:100}}', 'foo'))
+    assert([0,1/3+1/8,2/3+1/4], play('stutter={3,delay+:1/8}').map(e => e._time))
+
+    let op = player('p', 'test', '0', 'foo=1, delay={0,foo+:2}, stutter={2,foo+:10}') // No carry over between beats
+    let foos = (count) => op.getEventsForBeat({time:count, count:count, duration:1}).map(e => evalParamFrame(e.foo, e, e.count))
+    assert([3,13], foos(0))
+    assert([3,13], foos(1))
+
+    let fxp = player('p', 'test', '0', 'fx=lpf{300}, delay=(0,{0,fx>>:hpf{100}},{0,fx>>:hpf{200}},{0,fx:gain{1}},{0,fx:gain{2}})') // The string keys the fx chain
+    let fxStrings = (count) => fxp.getEventsForBeat({time:count, count:count, duration:1}).map(e => e._fxString)
+    let expectedFx = ['lpf{300}','lpf{300}>>hpf{100}','lpf{300}>>hpf{200}','gain{1}','gain{2}']
+    assert(expectedFx, fxStrings(0))
+    assert(expectedFx, fxStrings(1))
+  }
 
   // quantise: snap event count to nearest grid point
   es = player('p', 'test', '0', 'delay=0.1, quantise=1/4').getEventsForBeat({time:0, count:0, duration:1})

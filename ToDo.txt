@@ -2,7 +2,7 @@
 
 
 ==== NOW: bugs that bite, or quick wins ====
-* delay=(0,{1/2,add:this.add+2}) is too much recursion. Also {1/2,add+:2} is silently ignored; really want that syntax for modifying from delay overrides
+* would be nice if this could work: delay=(0,{1/2,add+:2}) and same for stutter and anything else similar
 * p.add is wrong if it uses this. ; evals this against the reading player's event, not p's:  p ping 0, foo=[0,1,2,3]t1, add=this.foo \ r readout 0, add=p.add
 * set lpf9=lpf then osc.saw>>lpf9{300} fails with non-finite param; aliasing a node function should work
 Render capacity leak again?? Also possibly leaking 1 js event listener per beat

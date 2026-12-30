@@ -57,7 +57,9 @@ define(function(require) {
     Object.assign(state, tryState)
     state.idx += 1
     eatWhitespace(state)
+    let start = state.idx
     let v = state.expression(state)
+    if (typeof v === 'function' && /^fx\W*$/.test(k)) { v._fxSource = state.str.slice(start, state.idx).trim() } // Identifies the fx chain (player/override-params.js)
     eatWhitespace(state)
     keys.push(k)
     values.push(v)
