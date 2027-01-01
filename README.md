@@ -50,6 +50,11 @@ The guitar samples (`sample/guitar`) are from FreePats FSBS Electric Guitar Dire
 
 The guitar release and muted string noises (`sample/guitar/noise`) are from Karoryfer Samples Shinyguitar (https://github.com/sfzinstruments/karoryfer.shinyguitar), CC0 1.0.
 
+The singing samples are derived from VocalSet (Wilkins, Seetharaman, Wahl, Pardo 2018, https://doi.org/10.5281/zenodo.1442513), licensed under Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/. Please keep this credit if you redistribute them, and credit VocalSet in music made with them.
+
+- `sample/choir` is from epic-choir by thepok (https://github.com/thepok/epic-choir), itself made from VocalSet, CC BY 4.0. Changes: a selection of the notes, retuned, trimmed, level matched, looped and converted to mp3.
+- `sample/vocalist` is cut from VocalSet singers male3 and female8. Changes: single notes extracted, pitch straightened and retuned, sustains extended from their own audio, tone and level matched, looped and converted to mp3.
+
 If you feel I've used a sample where I shouldn't have, please get in touch!
 
 # Waveforms

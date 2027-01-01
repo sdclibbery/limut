@@ -184,7 +184,7 @@ define(function (require) {
     }
 // console.log('3', value, isConnectable(value))
     if (isConnectable(value)) { // Value is a node chain, just connect it
-      // Chromium leak (still present in 152): a per-note BiquadFilter anywhere in a chain that ends
+      // Chromium leak (still present in 152): a per-note BiquadFilter or WaveShaper in a chain that ends
       // at an AudioParam leaves cost permanently resident on the audio thread, visible only as
       // render capacity after window.stop(); the node census stays clean. A DelayNode is fine, and
       // teardown changes do not help. So smooth a modulator with a slow source (eg noise{rate:1/20})

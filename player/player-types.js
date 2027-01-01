@@ -15,6 +15,8 @@ define((require) => {
   let sample = require('play/synth/sample')
   let piano = require('play/synth/piano')
   let guitar = require('play/synth/guitar')
+  let choir = require('play/synth/choir')
+  let vocalist = require('play/synth/vocalist')
   let noise = require('play/synth/noise')
   let pwm = require('play/synth/pwm')
   let superosc = require('play/synth/superosc')
@@ -88,6 +90,8 @@ define((require) => {
     speak: { play: tts, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4, text:'hello' }, _type:'audio' },
     piano: { play: piano, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4 }, _type:'audio' },
     guitar: { play: guitar, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:3 }, _type:'audio' },
+    choir: { play: choir, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4, att:1/16, rel:1/2, vowel:'ah' }, _type:'audio' },
+    vocalist: { play: vocalist, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4, att:1/16, rel:1/4, vowel:'ah', vib:parseExpression('{5.2hz,delay:1/2,depth:0.3}') }, _type:'audio' },
     pwm: { play: pwm, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4, pwm:0.5 }, _type:'audio' },
     superosc: { play: superosc, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4 }, _type:'audio' },
     wave: { play: wave, baseParams:{ vel:3/4, press:0, amp:parseExpression('this.vel'), delay:0, oct:4 }, _type:'audio' },

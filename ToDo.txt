@@ -2,13 +2,18 @@
 
 
 ==== NOW: bugs that bite, or quick wins ====
-* would be nice if this could work: delay=(0,{1/2,add+:2}) and same for stutter and anything else similar
-* p.add is wrong if it uses this. ; evals this against the reading player's event, not p's:  p ping 0, foo=[0,1,2,3]t1, add=this.foo \ r readout 0, add=p.add
-* set lpf9=lpf then osc.saw>>lpf9{300} fails with non-finite param; aliasing a node function should work
-Render capacity leak again?? Also possibly leaking 1 js event listener per beat
- Report Chromium bug: osc -> biquad -> gain -> param loop next to an audio control. Needs standalone html repro + CDP capture steps
+Review UI style/look
+Review index.html examples
+errors in console from importing everything
+dryduck problem? K pick, FX=mix{dryduck{airverb}} ??
+[]r@s should work (in FX)
+slider{} working in db??
+p.add is wrong if it uses this. ; evals this against the reading player's event, not p's:  p ping 0, foo=[0,1,2,3]t1, add=this.foo \ r readout 0, add=p.add
+set lpf9=lpf then osc.saw>>lpf9{300} fails with non-finite param; aliasing a node function should work
 Nested px set/add/mul calls re-eval args every time; work multiplies and can drop frames
 this. params inside an fx chain don't update until player is restarted:  a audiosynth, fx=osc.sin{this.f}*0.01, f=[100:300]l@f
+Render capacity leak again?? Also possibly leaking 1 js event listener per beat
+ Report Chromium bug: osc -> biquad -> gain -> param loop next to an audio control. Needs standalone html repro + CDP capture steps
 tts{} does not repeat so not useful in an fx chain: trigger it, or set a repeat interval.  l supersaw 001236, fx=vocoder{tts{'take your place'}}*8, oct=2, dur=1/2
 
 
