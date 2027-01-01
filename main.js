@@ -51,9 +51,31 @@ define(function(require) {
 
   // accordions
   window.toggleAccordion = (id) => {
-    document.getElementById(id).classList.toggle('closed')
-    document.getElementById(id).previousElementSibling.classList.toggle('opened')
+    let closed = document.getElementById(id).classList.toggle('closed')
+    let heading = document.getElementById(id).previousElementSibling
+    heading.classList.toggle('opened', !closed)
+    heading.setAttribute('aria-expanded', !closed)
   }
+  document.querySelectorAll('.accordion').forEach(heading => {
+    heading.tabIndex = 0
+    heading.setAttribute('role', 'button')
+    heading.setAttribute('aria-expanded', heading.classList.contains('opened'))
+    heading.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') { return }
+      if (event.ctrlKey || event.metaKey || event.altKey) { return }
+      event.preventDefault() // Space would scroll the page
+      heading.click()
+    })
+  })
+
+  // Toolbar goes solid once the header has scrolled away and the page is passing underneath it
+  let toolbar = document.querySelector('.toolbar')
+  new IntersectionObserver(([entry]) => toolbar.classList.toggle('stuck', !entry.isIntersecting))
+    .observe(document.querySelector('.header'))
+
+  // Run state
+  let goButton = document.getElementById('go-button')
+  editor.onRunStateChange((running) => goButton.classList.toggle('running', running))
 
   // Main amp UI
   let mainAmpInput = document.getElementById('main-amp-slider')
@@ -72,7 +94,7 @@ define(function(require) {
   let to100 = (x) => Math.min(Math.max(Math.floor(x*100), 0), 100)
   let scaled = (x, lo, hi) => (Math.max(x,lo)-lo)/(hi-lo)
   // Indicators update every frame, so they only write a style when its quantised value changes
-  let readoutColor = (style) => {
+  let readoutColor = (element) => {
     let last
     return (x, lo, hi) => {
       let c = scaled(x, lo, hi)
@@ -86,7 +108,8 @@ define(function(require) {
       let key = (r*256 + g)*256 + b
       if (key === last) { return }
       last = key
-      style.backgroundColor = `rgb(${r},${g},${b})`
+      element.style.backgroundColor = `rgb(${r},${g},${b})`
+      element.classList.toggle('struggling', c > 0.5)
     }
   }
   let vuMeter = (style) => {
@@ -145,10 +168,10 @@ define(function(require) {
   let vuMeterL = vuMeter(document.getElementById('vu-meter-l').style)
   let vuMeterR = vuMeter(document.getElementById('vu-meter-r').style)
   let audioReadout = document.getElementById('audio-readout')
-  let audioReadoutColor = readoutColor(audioReadout.style)
+  let audioReadoutColor = readoutColor(audioReadout)
   let audioReadoutHolder = document.getElementById('audio-readout-holder')
-  let beatLatencyReadout = readoutColor(document.getElementById('beat-latency-readout').style)
-  let visualReadout = readoutColor(document.getElementById('visual-readout').style)
+  let beatLatencyReadout = readoutColor(document.getElementById('beat-latency-readout'))
+  let visualReadout = readoutColor(document.getElementById('visual-readout'))
   let beatReadout = document.getElementById('beat-readout')
   let sectionReadout = document.getElementById('section-readout')
   let clock = document.getElementById('clock')

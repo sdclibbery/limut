@@ -2,13 +2,12 @@
 
 .CodeMirror {
   /* Set height, width, borders, and global font properties here */
-  font-family: courier, mono, monospace;
+  font-family: var(--mono);
   color: #e0e0e0;
   direction: ltr;
   background: transparent;
   border-radius: 4px;
-  border-style: solid;
-  border-color: #60606080;
+  border: 1px solid var(--edge);
   height: 100%;
 }
 
@@ -26,11 +25,18 @@
   background-color: white; /* The little square between H and V scrollbars */
 }
 
+/* Backs the text only, so visuals stay vivid around the code */
+.CodeMirror-code .CodeMirror-line > span {
+  background-color: #10161cb0;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 /* GUTTER */
 
 .CodeMirror-gutters {
-  border-right: 1px solid #ddd;
-  background-color: #f7f7f740;
+  border-right: 1px solid var(--edge);
+  background-color: #00000060;
   white-space: nowrap;
 }
 .CodeMirror-linenumbers {}
@@ -112,8 +118,8 @@
 
 /* DEFAULT THEME */
 
-.cm-s-default .cm-header {color: blue;}
-.cm-s-default .cm-quote {color: #090;}
+.cm-s-default .cm-header {color: #8fa4ff;}
+.cm-s-default .cm-quote {color: #72bd58;}
 .cm-negative {color: #d44;}
 .cm-positive {color: #292;}
 .cm-header, .cm-strong {font-weight: bold;}
@@ -121,41 +127,41 @@
 .cm-link {text-decoration: underline;}
 .cm-strikethrough {text-decoration: line-through;}
 
-.cm-s-default .cm-identifier {color: rgb(182, 129, 189);}
-.cm-s-default .cm-keyword {color: #88f;}
-.cm-s-default .cm-atom {color: #42f;}
+.cm-s-default .cm-identifier {color: #c08ac8;}
+.cm-s-default .cm-keyword {color: #9090ff;}
+.cm-s-default .cm-atom {color: #9488ff;}
 .cm-s-default .cm-number {color: #6ad;}
-.cm-s-default .cm-colour {color: #a64;}
-.cm-s-default .cm-def {color: #00f;}
-.cm-s-default .cm-playerid {color: rgb(158, 86, 206);}
-.cm-s-default .cm-pattern {color: rgb(82, 149, 60);}
+.cm-s-default .cm-colour {color: #d4905f;}
+.cm-s-default .cm-def {color: #8fa4ff;}
+.cm-s-default .cm-playerid {color: #c480f5;}
+.cm-s-default .cm-pattern {color: #72bd58;}
 .cm-s-default .cm-variable {}
 .cm-s-default .cm-property {color: rgb(228, 116, 176);}
 .cm-s-default .cm-punctuation,
 .cm-s-default .cm-operator {color: rgb(255, 211, 194);}
-.cm-s-default .cm-variable-2 {color: #05a;}
-.cm-s-default .cm-variable-3, .cm-s-default .cm-type {color: #085;}
-.cm-s-default .cm-comment {color: #666;}
-.cm-s-default .cm-string {color: rgb(223, 97, 97);}
+.cm-s-default .cm-variable-2 {color: #62a4e4;}
+.cm-s-default .cm-variable-3, .cm-s-default .cm-type {color: #45b98c;}
+.cm-s-default .cm-comment {color: #9a9a9a;}
+.cm-s-default .cm-string {color: #f08080;}
 .cm-s-default .cm-string-2 {color: rgb(228, 146, 106);}
 .cm-s-default .cm-meta {color: rgb(142, 206, 153);}
-.cm-s-default .cm-qualifier {color: #555;}
-.cm-s-default .cm-builtin {color: #30a;}
+.cm-s-default .cm-qualifier {color: #999;}
+.cm-s-default .cm-builtin {color: #a596ff;}
 .cm-s-default .cm-bracket {color: rgb(229, 230, 172);}
-.cm-s-default .cm-tag {color: #170;}
-.cm-s-default .cm-attribute {color: #00c;}
+.cm-s-default .cm-tag {color: #72bd58;}
+.cm-s-default .cm-attribute {color: #8fa4ff;}
 .cm-s-default .cm-hr {color: #999;}
-.cm-s-default .cm-link {color: #00c;}
+.cm-s-default .cm-link {color: #8fa4ff;}
 
-.cm-s-default .cm-error {color: #f00;}
-.cm-invalidchar {color: #f00;}
+.cm-s-default .cm-error {color: #ff6060;}
+.cm-invalidchar {color: #ff6060;}
 
 .CodeMirror-composing { border-bottom: 2px solid; }
 
 /* Default styles for common addons */
 
-div.CodeMirror span.CodeMirror-matchingbracket {color: #0b0;}
-div.CodeMirror span.CodeMirror-nonmatchingbracket {color: #a22;}
+div.CodeMirror span.CodeMirror-matchingbracket {color: #00c800;}
+div.CodeMirror span.CodeMirror-nonmatchingbracket {color: #ff6060;}
 .CodeMirror-matchingtag { background: rgba(255, 150, 0, .3); }
 .CodeMirror-activeline-background {background: #e8f2ff;}
 
@@ -258,7 +264,7 @@ div.CodeMirror span.CodeMirror-nonmatchingbracket {color: #a22;}
   word-wrap: normal;
   line-height: inherit;
   color: inherit;
-  z-index: 2;
+  z-index: 0; /* Below the selection, which the text backing would otherwise hide */
   position: relative;
   overflow: visible;
   -webkit-tap-highlight-color: transparent;
@@ -329,8 +335,8 @@ div.CodeMirror-dragcursors {
   visibility: visible;
 }
 
-.CodeMirror-selected { background: #d9d9d980; }
-.CodeMirror-focused .CodeMirror-selected { background: #d7d4f080; }
+.CodeMirror-selected { background: #a0a0a050; pointer-events: none; }
+.CodeMirror-focused .CodeMirror-selected { background: #80b0ff60; }
 .CodeMirror-crosshair { cursor: crosshair; }
 .CodeMirror-line::selection, .CodeMirror-line > span::selection, .CodeMirror-line > span > span::selection { background: #d7d4f0; }
 .CodeMirror-line::-moz-selection, .CodeMirror-line > span::-moz-selection, .CodeMirror-line > span > span::-moz-selection { background: #d7d4f0; }

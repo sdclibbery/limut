@@ -6,14 +6,29 @@
   <meta charset="UTF-8">
   <style>
     html {
+      --bg: #202830;
+      --text: #d0d0d0;
+      --text-bright: #e8ecf0;
+      --text-dim: #808080;
+      --accent: #80b0ff;
+      --accent-soft: #80b0ff60;
+      --edge: #8090a050;
+      --toolbar-bg: #181e2480;
+      --toolbar-stuck-bg: #181e24fc;
+      --control: #404c58d0;
+      --control-hover: #566473e0;
+      --mono: ui-monospace, Menlo, Consolas, monospace;
+      --outline: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
       --toolbar-space: 60px;
+      color-scheme: dark;
+      accent-color: var(--accent);
       scroll-padding-top: var(--toolbar-space); /* Keep the caret clear of the sticky toolbar */
     }
     body {
       font-family: helvetica, arial;
-      background: #202830;
-      color: #d0d0d0;
-      text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+      background: var(--bg);
+      color: var(--text);
+      text-shadow: var(--outline);
       scrollbar-width: thin;
       scrollbar-color: #b0b0b080 #50505080;
     }
@@ -31,9 +46,31 @@
       left: 0;
       z-index: 999;
     }
+    .widget.header { /* Joins onto the toolbar below to look like one panel */
+      background: var(--toolbar-bg);
+      margin-bottom: 0;
+      border-radius: 6px 6px 0 0;
+    }
+    .widget.toolbar {
+      margin-top: 0;
+      border-radius: 0 0 6px 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      background: var(--toolbar-bg);
+    }
+    .widget.toolbar.stuck { /* Page content is scrolling underneath */
+      background: var(--toolbar-stuck-bg);
+    }
+    .toolbar .group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
     .widget {
       color: #ddd;
-      border: 2px solid #222;
+      border: none;
       border-radius: 6px;
       margin: 2px;
       padding: 2px;
@@ -50,23 +87,28 @@
       max-height: calc(100dvh - var(--toolbar-space)); /* Fit below the toolbar when a phone keyboard is up */
       margin-bottom: 8px;
       max-width: 100%;
-      font-size: 1.2em;
+      font-size: 1.1em;
+    }
+    code, pre {
+      font-family: var(--mono);
+      font-size: 0.9em;
+    }
+    pre code {
+      font-size: 1em;
     }
     code {
       color: #d0d0ff;
     }
     textarea {
-      font-family: courier, mono, monospace;
+      font-family: var(--mono);
       font-size: 1.5em;
       color: #e0e0e0;
       box-sizing: border-box;
       width: calc(100% - 4px); /* Allow for the .widget margin */
       background: transparent;
       border-radius: 4px;
-      border-style: solid;
-      border-color: #60606080;
-      text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
-      caret-color: #80b0ff;
+      text-shadow: var(--outline);
+      caret-color: var(--accent);
     }
     textarea::selection {
       background: #4060d0;
@@ -75,8 +117,9 @@
     }
     textarea#console {
       font-size: 1em;
-      color: #808080;
+      color: var(--text-dim);
       caret-color: transparent;
+      border: 1px solid var(--edge);
       margin-bottom: 0;
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
@@ -85,39 +128,65 @@
       display: flex;
       align-items: center;
       gap: 0.5em;
-      font-family: courier, mono, monospace;
-      color: #80b0ff;
+      font-family: var(--mono);
+      color: var(--accent);
       font-size: 1em;
-      border: 2px solid #60606080;
+      font-weight: bold;
+      border: 1px solid var(--edge);
       border-top: none;
       border-radius: 0 0 4px 4px;
       margin-top: 0;
       padding: 0 4px;
     }
+    #console-prompt:focus-within {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
     #console-input {
       flex: 1;
       min-width: 0;
-      font-family: courier, mono, monospace;
+      font-family: var(--mono);
       font-size: 1em;
       color: #e0e0e0;
       background: transparent;
       border: none;
       outline: none;
-      text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
-      caret-color: #80b0ff;
+      text-shadow: var(--outline);
+      caret-color: var(--accent);
     }
     button {
       width:1.5em;
       height:1.5em;
-      background: #80808080;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-bright);
+      background: var(--control);
       font-size: 1.3em;
-      border-radius: 4px;
-      border-style: solid;
-      border-color: #d0d0d080;
+      border-radius: 5px;
+      border: 1px solid var(--edge);
       padding: 0;
+      cursor: pointer;
     }
-    span {
-      font-weight: bold;
+    button:hover {
+      background: var(--control-hover);
+    }
+    button:active {
+      background: var(--accent-soft);
+    }
+    :is(button, .accordion, input[type=range], a):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button svg {
+      width: 0.75em;
+      height: 0.75em;
+      fill: currentColor;
+    }
+    button.running {
+      color: #fff;
+      background: #2f9e57;
+      border-color: #7fe0a0;
     }
     p#section-buttons {
       display: flex;
@@ -132,25 +201,54 @@
       height: auto;
       font-size: 1em;
       padding: 2px 8px;
-      font-family: courier, mono, monospace;
+      font-family: var(--mono);
     }
     p#section-buttons button.queued {
-      border-color: #80b0ff;
+      border-color: var(--accent);
+      border-style: dashed;
     }
     p#section-buttons button.active {
-      background: #80b0ff80;
-      border-color: #d0d0d0;
+      background: #4878c8;
+      border-color: var(--text);
     }
-    span.beat-readout {
-      padding-left: 24px;
-      font-weight: normal;
-      font-family: courier, mono, monospace;
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 20px;
+    }
+    .level {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #main-amp-slider {
+      width: 200px;
+      min-width: 0;
+    }
+    .beat-readout {
+      font-family: var(--mono);
       white-space: pre;
+    }
+    #beat-readout {
+      font-size: 1.15em;
+      font-weight: bold;
+      color: var(--text-bright);
+    }
+    #section-readout {
+      font-size: 1.15em;
+      white-space: pre-wrap;
+    }
+    .slider-name {
+      font-weight: bold;
     }
     .info {
       width: 100%;
       max-width: 100%;
       overflow-wrap: anywhere;
+    }
+    .info p, .info li {
+      max-width: 80ch;
     }
     .closed {
       display: none;
@@ -161,7 +259,7 @@
     #accordion-examples pre {
       margin: 8px 2px 16px 2px;
       padding: 4px;
-      border: 2px #222 solid;
+      border: 1px solid var(--edge);
     }
     .sub {
       margin-top: -10px;
@@ -175,14 +273,26 @@
       display: inline-block;
       width: 1em;
       height: 1em;
+      line-height: 1em;
+      vertical-align: -0.1em;
+      text-align: center;
+      font-weight: bold;
+      color: #fff;
+      border-radius: 50%;
       background-color: #808080;
+    }
+    .meter.struggling { /* Not by colour alone */
+      border-radius: 0;
+    }
+    .meter.struggling::after {
+      content: "!";
     }
     .vu-meter-base {
       display: inline-block;
       width: 4em;
       height: 0.8em;
       padding: 2px;
-      border: 2px #808080 solid;
+      border: 1px solid var(--edge);
       background: linear-gradient(to right, #040, #440 3em, #400 4em);
     }
     .vu-meter {
@@ -192,9 +302,10 @@
       background-color: black;
     }
     .clock {
-      font-family: courier, mono, monospace;
+      font-family: var(--mono);
       font-size: 0.9em;
-      text-align: right;
+      margin-left: auto;
+      margin-right: 4px;
     }
     .info h4 {
       cursor: pointer;
@@ -241,8 +352,13 @@
       cursor: ew-resize;
       touch-action: none;
     }
+    @media (pointer: coarse) {
+      html { --toolbar-space: 72px; }
+      .toolbar button { width: 44px; height: 44px; }
+      p#section-buttons button { min-width: 44px; min-height: 44px; }
+    }
     @media (max-width: 600px) {
-      html { --toolbar-space: 90px; } /* The toolbar can wrap to two rows */
+      html { --toolbar-space: 96px; } /* The toolbar can wrap to two rows */
       body { margin: 2px; }
     }
   </style>
@@ -266,23 +382,16 @@
 </head>
 <body>
   <canvas id="canvas" class="fullscreen" style="width:100%; height:100%; background: #000f; display:none"></canvas>
-  <div class="widget">
-    <div style="display:flex; flex-wrap: wrap;">
+  <div class="widget header">
+    <div class="status">
       <h3>Limut live coding</h3>
-      <div style="margin-top:2px; margin-left: auto; margin-right: 8px;">
-        <span id="clock" class="clock"> </span>
+      <div title="Beat count"><span class="beat-readout" id="beat-readout"></span></div>
+      <div title="Section: beat/length (repeat) -> next"><span class="beat-readout" id="section-readout"></span></div>
+      <div class="level">
+        Main amp
+        <input id="main-amp-slider" type="range" min="0" max="200" aria-label="Main amp" title="Main amp: overall output level" oninput="mainAmpChange(parseFloat(this.value)/100)" />
       </div>
     </div>
-    <p style="display: flex; flex-flow: row nowrap;">
-      Level:&nbsp;&nbsp;
-      <span class="vu-meter-base"><span id="vu-meter-l" class="vu-meter"></span><span id="vu-meter-r" class="vu-meter"></span></span>
-      <input id="main-amp-slider" type="range" min="0" max="200" oninput="mainAmpChange(parseFloat(this.value)/100)" style="flex:auto; margin-left:12px;" />
-    </p>
-    <p>
-      Beat: <span class="beat-readout" id="beat-readout"></span>
-      <span class="beat-readout">:</span>
-      <span class="beat-readout" id="section-readout"></span>
-    </p>
     <p id="section-buttons" class="closed"></p>
     <p id="sliders">
       <template id="slider-template">
@@ -293,25 +402,27 @@
       </template>
     </p>
   </div>
-  <div class="widget fixed-top" style="display:flex; flex-wrap: wrap;">
-    <div style="margin-right:8px;">
-      <button onclick="go()" title="Run the code Ctrl-Enter">▶</button>
-      <button onclick="stop()" title="Stop all players Ctrl-.">◼️</button>
-      <button onclick="comment()" title="Toggle comment for line Ctrl-/">//</button>
-      <button onclick="fullscreen()" title="Toggle fullscreen">⛶</button>
+  <div class="widget fixed-top toolbar">
+    <div class="group">
+      <button id="go-button" onclick="go()" title="Run the code Ctrl-Enter"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1l12 7-12 7z"/></svg></button>
+      <button onclick="stop()" title="Stop all players Ctrl-."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z"/></svg></button>
+      <button onclick="comment()" title="Toggle comment for line Ctrl-/"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h2.5L4 15H1.5zM12 1h2.5L11 15H8.5z"/></svg></button>
+      <button onclick="fullscreen()" title="Toggle fullscreen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
     </div>
-    <div style="margin-right:8px;">
+    <div class="group">
       <button id="keyboard-icon">⌨️</button>
     </div>
-    <div style="margin-top:8px;">
-      Timing: <span id="beat-latency-readout" class="meter"> </span>
-      Visual: <span id="visual-readout" class="meter"> </span>
-      <span id="audio-readout-holder" style="display:none">Audio: <span id="audio-readout" class="meter"> </span></span>
+    <div class="level" title="Output level. Aim to just touch red at the loudest">Level <span class="vu-meter-base"><span id="vu-meter-l" class="vu-meter"></span><span id="vu-meter-r" class="vu-meter"></span></span></div>
+    <div>
+      <span title="How late beats are being scheduled. ! means struggling to keep up">Timing <span id="beat-latency-readout" class="meter"></span></span>
+      <span title="Visual framerate. ! means struggling to keep up">Visual <span id="visual-readout" class="meter"></span></span>
+      <span id="audio-readout-holder" style="display:none">Audio <span id="audio-readout" class="meter"></span></span>
     </div>
+    <span id="clock" class="clock"> </span>
   </div>
   <div id="code-codemirror" class="widget code" style="display:none;"></div>
-  <textarea id="console" class="widget" rows="5" readonly tabindex="-1"></textarea>
-  <div id="console-prompt" class="widget"><span>&gt;</span><input id="console-input" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
+  <textarea id="console" class="widget" rows="5" readonly tabindex="-1" aria-label="Console output"></textarea>
+  <div id="console-prompt" class="widget"><span>&gt;</span><input id="console-input" aria-label="Console command" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
 <div class="info">
 <h4 onclick="toggleAccordion('accordion-examples')" class="accordion"> Examples</h4>
 <div id="accordion-examples" class="closed">
@@ -403,8 +514,9 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
 </div>
 <h4 onclick="toggleAccordion('accordion-indicators')" class="accordion"> Indicators</h4>
 <div id="accordion-indicators" class="closed">
-  <p><b>Level</b> VU meter for the output level. Adjust <code>set main amp</code> or the level slider so it just touches red at its loudest: there is no limiter on the output, so anything louder distorts. Shows one channel if the mix is mono.</p>
-  <p><b>Beat</b> Audio beat count, plus section info: active section, count through it, current <code>repeat</code>, and next queued section.</p>
+  <p><b>Level</b> VU meter for the output level. Adjust <code>set main amp</code> or the Main amp slider so it just touches red at its loudest: there is no limiter on the output, so anything louder distorts. Shows one channel if the mix is mono.</p>
+  <p><b>Beat</b> Audio beat count at the top of the page, then section info: active section, count through it, current <code>repeat</code>, and next queued section.</p>
+  <p>The Timing, Visual and Audio meters go from green to red, and turn into a square with a <b>!</b> when struggling. The play button is green while code is running.</p>
   <p><b>Timing</b> How late each beat was scheduled. Measured on the main thread, so it turns red when drawing and scheduling can't keep up (heavy visuals, screen recording), not when the audio is too expensive. For audio load use the <b>Audio</b> meter, or <code>limutAudio.stats()</code> in the console for the live worklet voice count (<code>superosc</code>, <code>chaos</code>, <code>pwm</code>).</p>
   <p><b>Visual</b> Green when the framerate keeps up with 60 fps; red when struggling, which may cause visual glitches.</p>
   <p><b>Audio</b> Audio thread load: the fraction of each audio callback's time budget used. Red as it nears full, when you will hear clicks and dropouts. All synths share one audio thread regardless of CPU cores. Hover for details. Usual causes: many <code>superosc</code> voices (<code>unison</code> multiplies the cost), <code>chaos</code> or <code>pwm</code> voices, long <code>rel</code>, big <code>room</code>/<code>echo</code> on many players.</p>
@@ -1643,7 +1755,7 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
 <p><code>gatedverb{length:1/4b, fade:0.05, rise:0, hpf:200}</code> 80s gated reverb: a flat dense tail cut off sharply after <code>length</code>. <code>rise</code> swells the tail before the cut. Wet only, eg <code>s play ..o., fx=mix{gatedverb,3/4}</code>.</p>
 <p><code>grain{ratio, length:0.03, phase:0, max}</code> Granular grain: replays recent audio at the pitch <code>ratio</code>, with windows of <code>length</code> seconds. <code>phase</code> (0 to 1) staggers grains; two grains at phases p and p+1/2 overlap seamlessly. <code>max</code> overrides the max delay (default length*16).</p>
 <p><code>master{amount:1/2, tone:0db, push:0db}</code> Finishing chain for the whole mix: <code>set main fx=master</code>. <code>amount</code> is glue compression, from 0 (none) to 1 (dense), at roughly constant loudness. <code>tone</code> tilts the EQ, positive is brighter. <code>push</code> makes it louder by driving a soft clipper that keeps peaks below 0dB, eg <code>set main fx=master{3/4, push:3db}</code>. Adds no latency.</p>
-<p class='sub'>It comes after <code>main</code>'s own <code>amp</code>, so raising that also drives it harder; use the level slider to change only the volume.</p>
+<p class='sub'>It comes after <code>main</code>'s own <code>amp</code>, so raising that also drives it harder; use the Main amp slider to change only the volume.</p>
 <p><code>multiband{{i,centre}->..., count:3}</code> Split into <code>count</code> log-spaced bands, process each through the chain built by the callback (given band index <code>i</code> and <code>centre</code> frequency), and sum. Left unprocessed the bands sum back to the input exactly.</p>
 <p class='sub'><code>multiband{{i,centre}->..., 8}</code> The band count arg can be positional (second, as in <code>series</code>) instead of being named.</p>
 <p class='sub'><code>multiband{count:3}</code> With no callback the bands are simply split and recombined (a no-op), useful as a starting point.</p>

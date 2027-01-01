@@ -2,9 +2,7 @@
 
 
 ==== NOW: bugs that bite, or quick wins ====
-Review UI style/look
 Review index.html examples
-errors in console from importing everything
 dryduck problem? K pick, FX=mix{dryduck{airverb}} ??
 []r@s should work (in FX)
 slider{} working in db??
