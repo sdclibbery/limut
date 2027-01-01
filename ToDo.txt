@@ -2,10 +2,9 @@
 
 
 ==== NOW: bugs that bite, or quick wins ====
-Review index.html examples
 dryduck problem? K pick, FX=mix{dryduck{airverb}} ??
 []r@s should work (in FX)
-slider{} working in db??
+slider{} that works in db??
 p.add is wrong if it uses this. ; evals this against the reading player's event, not p's:  p ping 0, foo=[0,1,2,3]t1, add=this.foo \ r readout 0, add=p.add
 set lpf9=lpf then osc.saw>>lpf9{300} fails with non-finite param; aliasing a node function should work
 Nested px set/add/mul calls re-eval args every time; work multiplies and can drop frames

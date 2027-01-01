@@ -406,7 +406,7 @@ set jpeg = {src, amt:1, size:8, t:time} -> jpegh{src, jpegst{uv, size, amt, set{
 // A synthwave scene: sky, stars, striped sun, wireframe mountains and a scrolling neon grid. The
 // horizon is y=0. t is passed as set{t}, as for vhs.
 //   px=synthwave
-//   px=synthwave{pulse:kd.pulse, hills:1/4+bass.pulse/8}
+//   px=synthwave{pulse:kd.pulse.max, hills:1/4+bass.pulse.max/8}
 set swflat = {v} -> v >> set{z:0, w:0}
 
 // Antialiased line fw*w wide where v is zero. swgrid takes fwidth of v itself, since the fract wrap
@@ -464,7 +464,7 @@ set synthwave = {in:id, t:time, pulse:0, glow:1, sun:0.35, hills:0.3, hue:0} ->
 // transform in front. jag goes from smooth plasma (0) to a jagged bolt (1); a stepped t restrikes.
 //   px=arc>>pal{#000,#36f,#fff}
 //   px=arc{t:floor{time*4}*7, jag:1}>>pal{#000,#a8f,#fff}
-//   px=arc{kd.pulse}>>pal{#000,#36f,#fff}
+//   px=arc{kd.pulse.max}>>pal{#000,#36f,#fff}
 // Strands run three at a time, one per rgb lane: every strand samples the same lattice point, so
 // one pxhash gives each its own gradient, a third of the hashing of one perlin per strand.
 set arcgrad = {h, d} -> (h*2-1)*d.x + (fract{h*64}*2-1)*d.y
@@ -628,7 +628,7 @@ set rain = {in, amount:1, density:1/2, wind:1/8, speed:1, bright:1, splash:1/4, 
 //// Snow
 // Falling, tumbling flecks as a single value: 0 on empty space, up to 1 on a near flake. Colour it after.
 //   px=snow>>pal{#000,#8af,#fff}
-//   px=snow{kd.pulse, wind:1/2}>>pal{#000,#fff}
+//   px=snow{kd.pulse.max, wind:1/2}>>pal{#000,#fff}
 // One flake per grid cell, each column falling at its own speed. A cell is 3 times as tall as wide and
 // each depth layer is 3 such grids overlaid, so flakes sharing a column are too far apart to look
 // strung together, and each has room to speed up and slow down as it falls.

@@ -429,69 +429,79 @@
   <p>Copy and paste an example into the editor window, then hit the play ▶ button:</p>
 <pre>d1 play x-o-</pre>
 <pre>p1 dsaw 0534, add=(0,2,4), dur=4</pre>
-<pre>Ba dbass 0, dur=1/4, add=[0:2]r*2, lpf={[3:12]r*100,q:8}, att=0</pre>
-<pre>d dsaw 4[32]<10>___.., phaser=1/3, envelope=simple, rel=this.dur*2, amp=3, room={2,mix:1/4}</pre>
-<pre>ARP dsaw 02479742, dur=1/4, lpf={100*[3,30]l6.8,q:8}, Oct=(3,5), echo=3/8, att=0
-Bass prophet -2210, dur=4, Oct=(2,3), amp=1.7</pre>
-<pre>set bpm=125
-set * swing=61
-p play [X-]-(X*)<---[--^]>, high=4, pan=[-1/4:1/4]r
-s tri 00[...0][.0..], dur=1, sus=1/6, att=0.05, room, oct=3, fold, phaser=1/16, amp=2/3, pan=[-1/2:1/2]l4@f+[-1/4:1/4]r, add=(0,2,4,6)
-b dbass ...[02]...[0246], room=0.1, lpf={this.freq*[3:12]l11@f,q:15}, pan=[-1/4:1/4]r</pre>
-<pre>d play x.h[.x]x[x.]h., room={0.1,mix:1/3}, amp=3/2
-set chords=[0,2,4,3]t[16,8,4,4]
-be bell 0[.......2], dur=8, add=chords
-gl glock 024797.., dur=1/4, add=chords</pre>
-<pre>Perc play lstig, dur=[1,3,2], amp=[1/6:1/2]l16, echo=1/8, pan=[-1:1]r
-Amb ambi 0[21]., dur=4, release=8, room=2, pan=(-1,1)
-Bass dbass 0, dur=8, att=2, rel=4, lpf=100*[3,30]l16@f</pre>
-<pre>set Prog=[2,5,4,0]t8
-Ba piano 0__2, add=prog, amp=4, Oct=2
-Ch piano 0, dur=8, Sus=12, add=(prog+(0,2,4))%7, amp=2, Oct=3
-Le piano 0_.[.0]2343, amp=3, add=prog, Oct=4</pre>
-<pre>set scale=minor
-Ba dbass 0.4[21], dur=4, amp=2, room=1.2, att=0.01, lpf=this.freq*[30,24,4]e1, phaser=1/8
-Kd play V[.V]V., dur=2, room=1.1, echo=1/16, amp=2
-Sn play .(xO), dur=2, room=1.1, echo=1/16</pre>
-<pre>set bpm=120
-set * swing=58
+<pre>ba dbass 0, dur=1/4, add=[0:2]r*2, lpf={[3:12]r*100,q:8}, att=0</pre>
+<pre>a piano 02475274, dur=1/4, pan=-1/2
+b piano 02475274, dur=1/4*65/64, pan=1/2</pre>
+<pre>set bpm=88
+set * swing=62, human=1
+d play x-o[-x]-xo-, dur=1/2, room=0.1
+c epiano (0246)__(1357)____, dur=1/2, oct=3, room=1/3
+b fmbass 0..01..[24], dur=1/2</pre>
+<pre>include 'lib/effects.limut'
+set scale=minorpenta
+m musicbox 0, dur=euclid{5,from:16}/4, oct=4, add=[0:9]r, delay=(0,{3/4,add+:2}), fx=mix{hall,1/2}</pre>
+<pre>include 'lib/effects.limut'
+set bpm=70
 set scale=minor
-k play Xv, room=1/4, amp=3/2
-h play s-, dur=1/4, amp=1/2
-ba saw 020.00.0.040.00., dur=1/4, oct=2, sus=1/6, amp=2, lpf={this.freq*[[4:25]l7,2]e,q:15}, room={1,mix:1/5}</pre>
-<pre>set bpm=65
-pad dsaw (024)(025)(035)(026), envelope=pad, dur=4, lpf=[600:3000]s21, oct=3, amp=[1.2:2.0]s70
-padf ethereal follow pad, oct=4
-pi ping 0, dur=[3,3,2]/20, amp=[0.5:1.2]n*[2:0]s96, oct=[3,4,5,6]t1/4, add=[0,5,3,4]t4+[0,[1:3]n32,4,[6:10]n37]r, sus=2, addc=[-.15:.15]n</pre>
-<pre>v kal 0, tunnel, scroll={x:time/8}, monochrome, fore=rainbow, mid=white
-b dbass [(04v).], dur=8, noisify=1/8, drive=2/8, fold=1, phaser=1/8, room=2, add=[2,3,1,0]t8, addc=wow, pan=[-1/2:1/2]r, chorus=2, att=1/2, rel=5</pre>
-<pre>set bpm=145
-set scale=minor
-v streetlight 0
-kd play (xv):, lpf=1000
-hh play -, dur=1/4, amp=[0.2:1.2]n
-kk play ::[::][::][::]::., lpf=[600:900]l40, rate=[0.8:1.2]n
-ba dbass 0, dur=1/4, att=0, lpf=[1000:100]e, hpf=[0:500]n
-pi ping [010], add=[-5:5]l18/4, amp=[0:[0:1]t96]n, echo=1/2, oct=6, scale=minorpentatonic
-pad dsaw (-303), dur=16, envelope=pad, amp=[0:3/2]s64@f, room=0.5, lpf=[1000:3000]s32@f, oct=3, addc=[2,2,0,0]s[62,4,62,0]@f</pre>
-<pre>set bpm=90
-n noise 00, dur=[9,7], envelope=simple, bpf=523*[[1:5]e,[1:1/5]e]*[1:[1.1,1.25]]n1, amp=3/2, att=[2,1/4], rel=[9,7], pan=[-1,1]l8@f
-p dsaw 0., dur=[3,1,5,3,3,4], addc=[1:3]r+[2,0]e, envelope=simple, att=0.1, rel=[0.4:0.6]r, oct=6, pan=[-1:1]n8, amp=[0.3:1.1]n8, room=1
-</pre>
-<pre>s supersaw 0, dur=[1/4:1]l8, scale=penta, add=[-10:10]r1/2, room=2, lpf={[300,3000,300]e,q:11}, amp=2, phaser=1/4
-</pre>
-<pre>v kal 0, mirror={100,fan:[7:12]s32@f/10}, zoom=3, mid=random, contrast
-</pre>
-<pre>ld dsaw 0^.70-7.70, dur=1/4, scale=minor, add=[0,2,4]r+[0,2,3,0]t4, lpf={this.freq*[3/2,2,3,5]t4,q:25}, room, delay=(0,[1/4,1/2,3/4,5/4]r), echo=7/8, addc=wow
-</pre>
-<pre>v kal 1, buffer=vb1, contrast=3, blend=max, zoom=2, scroll=1
-vb1 buffer 0, feedback={zoom:1.01,ripple:1/32,contrast:0.005}
-</pre>
-<pre>
-include 'preset/house.limut'
+c choir 0, add=[0,-2,2,-1]t4+(0,2,4), dur=4, oct=(3,4), vowel=['oo','ah']t8, fx=mix{hall,1/2}
+v vocalist 4_2_ + 7_54 + 3_1_ + 2___, vowel=['ah','oo']r, glide=1/4, fx=mix{hall,1/2}</pre>
+<pre>include 'preset/303.limut'
 set bpm=127
-b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, accent=1  
-</pre>
+k play X.
+b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=slider{1/2}, resonance=slider{0.8}, accent=1</pre>
+<pre>include 'preset/techno.limut'
+set bpm=132
+set scale=minor
+k bd909 0..., attack
+h h909 ..0o., dur=1/4, amp=1/3
+b psybass .000, dur=1/4, add=[0,-2]t8, fx=ducka{k.pre}
+l techlead 0.3.0.74.0.3.2.7, cutoff=[0:1]l32, amp=1/2</pre>
+<pre>set bpm=172
+set scale=minor
+d play x.o..xo[.o], dur=1/2, rate=[1:7,3/2:1]t
+h play -, dur=1/4, amp=[1/3:1]r
+b superbass 0___3_2_, dur=1, lpf={[200:1500]l4@f,q:5}
+p ethereal (024), dur=8, add=[0,-2]t8, room=1</pre>
+<pre>set scale=minor
+s audiosynth 0.35.2.7, dur=1/4, play=osc{'sawtooth',freq:eventpitch}&gt;&gt;biquad{'lowpass',freq:eventpitch*[12:!1/4b,1]e@s,q:12}, fx=mix{delay{3/8b,feedback:0.6},1/3}</pre>
+<pre>include 'preset/techno.limut'
+section default, length=16, next=drop
+section drop, length=16, next=default, kick=1
+k bd909 0..., attack, amp=sx.kick
+h h909 .0, dur=1/2, amp=1/3
+t trance 0_7_4_3_, dur=1/4, cutoff=sx.rise</pre>
+<pre>v kal 1, buffer=vb1, contrast=3, blend=max, zoom=2, scroll=1
+vb1 buffer 0, feedback={zoom:1.01,ripple:1/32,contrast:0.005}</pre>
+<pre>include 'lib/visual.limut'
+v visualsynth, px=droste{kal{glow:1/3}/2&gt;&gt;pal{#012,#28a,#fff}}</pre>
+<pre>include 'lib/visual.limut'
+a dsaw 02479742, dur=1/4, add=[0,2,4,3]t4, lpf=[500:3000]l16, echo=3/8, att=0
+v visualsynth, px=pianoroll{a}</pre>
+<pre>include 'preset/synthwave.limut'
+include 'lib/visual.limut'
+set scale=minor
+k play X.
+s play ..O., room=1/2
+b moroder 0, dur=1/4, add=[0,-2,2,-1]t4
+l synlead 4__2__7_, dur=1/2, echo=3/4
+v visualsynth, px=synthwave{pulse:k.pulse.max}</pre>
+<pre>include 'lib/visual.limut'
+t play X..[.X], dur=1, rate=1/2, room=2, drive=1/4
+v visualsynth, px=arc{1/4+t.pulse.max}&gt;&gt;pal{#000,#36f,#fff}&gt;&gt;puddles&gt;&gt;rain&gt;&gt;fog</pre>
+<pre>include 'lib/visual.limut'
+set scale=lydian
+m musicbox 0_4_7_9_8_4_2_1_, room=1
+v visualsynth, px=snow{1/2+m.pulse.max/2}&gt;&gt;pal{#013,#8af,#fff}</pre>
+<pre>include 'lib/visual.limut'
+v visualsynth, px=julia&gt;&gt;pal{#000,#08f,#fff}</pre>
+<pre>include 'lib/visual.limut'
+include 'lib/sdf3.limut'
+set bulb = pxfn{{p} -&gt; sd3mandelbulb{rot3y{p, time/32}, power:[2:8]l16}}
+v visualsynth, px=sd3march{bulb, steps:96}&gt;&gt;sd3lit{bulb, col:#fa6}</pre>
+<pre>k play x-o-
+v visualsynth, px=sin{length{id}*20-time*4+k.pulse.max*4}&gt;&gt;pal{#102,#f48,#fd8}</pre>
+<pre>include 'lib/visual.limut'
+v visualsynth, px=vhs{tex{webcam{}}}</pre>
 <p>More examples: <a href="https://github.com/sdclibbery/limut/blob/master/examples.limut" target="_blank">https://github.com/sdclibbery/limut/blob/master/examples.limut</a></p>
 </div>
 <h4 onclick="toggleAccordion('accordion-glossary')" class="accordion"> Glossary</h4>
@@ -1830,11 +1840,11 @@ b tb303 `0a2u2b0d 0u0a2d3 00u0a0d 0da4ua5a6u`, cutoff=[1/4:1]n3, resonance=0.8, 
 <p><code>jpeguv{in, amt:1, size:8, t:time}</code>, <code>jpegrgb{in, amt:1, size:8, t:time}</code> The coordinate and colour halves of <code>jpeg</code>; give both the same <code>size</code>: <code>px=jpeguv{size:16}&gt;&gt;tex{webcam{}}&gt;&gt;jpegrgb{size:16}</code>.</p>
 <h6>Synthwave</h6>
 <p><code>synthwave{in, t:time, pulse:0, glow:1, sun:0.35, hills:0.3, hue:0}</code> A synthwave scene: dusk sky with twinkling stars, striped sun, wireframe mountains and a neon grid scrolling one line per beat. Drive the params from the music:</p>
-<pre>v1 visualsynth, px=synthwave{pulse:kd.pulse, hills:1/4+bs.pulse/8, hue:[0:1]l64}</pre>
+<pre>v1 visualsynth, px=synthwave{pulse:kd.pulse.max, hills:1/4+bs.pulse.max/8, hue:[0:1]l64}</pre>
 <p><code>pulse</code> flashes the grid, haze and sun halo (0 to 1). <code>glow</code> is the neon brightness, <code>sun</code> the sun radius, <code>hills</code> the mountain height (0 for none), and <code>hue</code> rotates every colour (1 is a full turn). <code>t</code> drives the scrolling, stripes and twinkle (<code>t:time*2</code> for double speed, <code>t:0</code> to freeze). The horizon is at the vertical centre; move it with a transform in front, eg <code>px=add{y:1/4}&gt;&gt;synthwave</code>.</p>
 <h6>Lightning</h6>
 <p><code>arc{in, power:1, t:time*3, n:3, jag:1/2, glow:1, flicker:1/2}</code> An electric arc up the vertical centre line, as a single value about 1 on the core: colour it after. <code>px=arc&gt;&gt;pal{#000,#36f,#fff}</code></p>
-<p class='sub'><code>power</code> is the overall intensity: it thickens and brightens the arc, and 0 is black, so drive it from the music: <code>px=arc{kd.pulse}&gt;&gt;pal{#000,#36f,#fff}</code>. <code>jag</code> goes from a smooth writhing plasma (0) to a jagged bolt (1); a stepped <code>t</code> makes it restrike: <code>px=arc{t:floor{time*4}*7, jag:1}&gt;&gt;pal{#000,#a8f,#fff}</code>. <code>n</code> is the strand count and cannot animate. <code>glow</code> is the halo, <code>flicker</code> 0 for steady. Move or turn it with a transform in front: <code>px=rot2{a:1/4}&gt;&gt;arc</code> runs it across.</p>
+<p class='sub'><code>power</code> is the overall intensity: it thickens and brightens the arc, and 0 is black, so drive it from the music: <code>px=arc{kd.pulse.max}&gt;&gt;pal{#000,#36f,#fff}</code>. <code>jag</code> goes from a smooth writhing plasma (0) to a jagged bolt (1); a stepped <code>t</code> makes it restrike: <code>px=arc{t:floor{time*4}*7, jag:1}&gt;&gt;pal{#000,#a8f,#fff}</code>. <code>n</code> is the strand count and cannot animate. <code>glow</code> is the halo, <code>flicker</code> 0 for steady. Move or turn it with a transform in front: <code>px=rot2{a:1/4}&gt;&gt;arc</code> runs it across.</p>
 <h6>Foil</h6>
 <p><code>foil{in, t:time/12, morph:time/20, scale:3/2, stretch:6, bands:24, width:1/4, cover:[1/4:3/4]l16@f, warp:3/2, n:2, glow:1/2}</code> Banded, fluid ribbons streaming out of a vanishing point on black (after Au5's Horizon Foils), as a single value: 0 on the black, 1 on a ribbon's core. Colour it after: <code>px=rot2{a:1/8}&gt;&gt;foil&gt;&gt;pal{#000,#40f,#f0f,#0ff,#fff}</code></p>
 <p class='sub'><code>t</code> moves forward, <code>morph</code> changes the ribbons' shape in place (both in beats; <code>0</code> freezes), <code>scale</code> sets the ribbon size, <code>stretch</code> how far they streak into rays, <code>bands</code> how many contour bands (16 or more for fine grooves), <code>width</code> each band's width (1 for fat blobs), <code>cover</code> how much of the black they fill, <code>warp</code> how much they fold and curl, <code>glow</code> the horizon line and the haze around it (0 for none). <code>n</code> is the number of warp passes and cannot animate; each one costs as much as the rest put together. The horizon is a vertical line through the centre; tilt it with a transform in front.</p>
