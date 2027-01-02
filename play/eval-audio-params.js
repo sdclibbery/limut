@@ -65,9 +65,10 @@ define(function (require) {
       chainEvent._chainEventsFrom(lastAnchor).forEach(e => {
         let view = Object.create(chainEvent)
         eventViewKeys.forEach(k => Object.defineProperty(view, k, {value:e[k], writable:true, enumerable:true, configurable:true}))
+        advance(e._time) // Events arrive a whole beat at a time, so the previous envelope may not have been built this far yet
         // Segments are committed whole, so the previous envelope may run past this event's start: cut it there.
         // cancelAndHoldAtTime would be exact but Firefox lacks it.
-        let vOld = advance.valueAt(e.count)
+        let vOld = advance.valueAt(e.count - 1e-5) // Just before, in case a step lands on the event
         audioParam.cancelScheduledValues(e._time)
         if (typeof vOld === 'number') {
           audioParam.linearRampToValueAtTime(typeof mod === 'function' ? mod(vOld) : vOld, e._time)
@@ -395,7 +396,7 @@ define(function (require) {
     chainEvs.push({count:5, dur:4, _time:10, endTime:18, beat:{count:5,time:10,duration:2}})
     ap.calls.length = 0
     pf[0]({time:5}) // E2 known ahead of its start
-    assertApCalls([ ['cancelScheduledValues', 10], ['linearRampToValueAtTime', 18,10], ['setValueAtTime', 16,10] ], ap)
+    assertApCalls([ ['setValueAtTime', 18,4], ['cancelScheduledValues', 10], ['linearRampToValueAtTime', 18,10], ['setValueAtTime', 16,10] ], ap)
     ap.calls.length = 0
     pf[0]({time:20})
     assertApCalls([ ['setValueAtTime', 16,10], ['linearRampToValueAtTime', 18,12], ['setValueAtTime', 18,12] ], ap)
@@ -409,7 +410,24 @@ define(function (require) {
     chainEvs.push({count:5, dur:4, _time:10, endTime:18, beat:{count:5,time:10,duration:2}})
     ap.calls.length = 0
     pf[0]({time:20})
-    assertApCalls([ ['cancelScheduledValues', 10], ['linearRampToValueAtTime', 18,10], ['setValueAtTime', 16,10], ['setValueAtTime', 16,10], ['linearRampToValueAtTime', 18,12], ['setValueAtTime', 18,12] ], ap)
+    assertApCalls([ ['setValueAtTime', 18,4], ['cancelScheduledValues', 10], ['linearRampToValueAtTime', 18,10], ['setValueAtTime', 16,10], ['setValueAtTime', 16,10], ['linearRampToValueAtTime', 18,12], ['setValueAtTime', 18,12] ], ap)
+
+    // a whole beat of events arrives at once: steps between them are kept, and a step landing on an event jumps
+    let held = (ev,b) => { let i = Math.floor(b+1e-9); return {value:i, _nextSegment:i+1, _segmentPower:0} }
+    chainEvs = []
+    pf = []
+    chainEv = Object.assign({}, chainEv, {foo:held, _perFrame:pf, _chainEventsFrom:(t) => chainEvs.filter(ev => ev._time > t)})
+    ap = mockAp(); evalMainParamFrame(ap, chainEv, 'foo', 3, 'hz')
+    chainEvs.push({count:5, dur:2, _time:10, endTime:14, beat:{count:5,time:10,duration:2}})
+    chainEvs.push({count:7, dur:2, _time:14, endTime:18, beat:{count:5,time:10,duration:2}})
+    ap.calls.length = 0
+    pf[0]({time:9.5})
+    assertApCalls([
+      ['setValueAtTime', 2,4], ['setValueAtTime', 3,6], ['setValueAtTime', 4,8], ['setValueAtTime', 5,10],
+      ['cancelScheduledValues', 10], ['linearRampToValueAtTime', 4,10], ['setValueAtTime', 5,10],
+      ['setValueAtTime', 5,10], ['setValueAtTime', 6,12], ['setValueAtTime', 7,14],
+      ['cancelScheduledValues', 14], ['linearRampToValueAtTime', 6,14], ['setValueAtTime', 7,14],
+    ], ap)
 
     // function returns segmented value with units
     e = eventTimeVar([s(8),s(9)], u2, u2, 1, true)

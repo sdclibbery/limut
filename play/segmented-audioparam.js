@@ -325,6 +325,55 @@ define(function (require) {
     //...
     assert(['linearRampToValueAtTime', 100, 10], ap.calls[17])
 
+    // Held random: a jump on each boundary. Noise: ramps that stay close to the true curve
+    {
+      let {parseRandom, simpleNoise, segmented} = require('expression/eval-randoms')
+      let withMods = (f, mods) => { f.modifiers = mods; return segmented(f, mods) }
+      let rnd = withMods(parseRandom([],[],[]), {seed:1, step:1/2})
+      ap = mockAp()
+      buildAllMain(ap, evalAtMain(rnd))
+      ap.calls.slice(1).forEach((c,i) => {
+        assert('setValueAtTime', c[0])
+        assert(2 + i, c[2]) // 1/2 beat at 2s per beat
+      })
+      assert(true, ap.calls.length >= 9)
+
+      let noise = simpleNoise([], 1)
+      let mods = {seed:1}
+      ap = mockAp()
+      buildAllMain(ap, evalAtMain(withMods(noise, mods)))
+      let trueValue = (t) => 2*evalParamFrame(noise, {count:1}, 1 + (t-2)/2)
+      let ramps = ap.calls.slice(1)
+      let worst = 0
+      for (let i=1; i<ramps.length; i++) {
+        let [a,b] = [ramps[i-1], ramps[i]]
+        worst = Math.max(worst, Math.abs((a[1]+b[1])/2 - trueValue((a[2]+b[2])/2)))
+      }
+      assert(true, ramps.length > 50)
+      assert(true, worst < 0.01)
+    }
+
+    // Section relative timevar, in a section that started at beat 1/2
+    {
+      let sections = require('section/sections')
+      let savedStart = sections.runStartBeat
+      sections.runStartBeat = 1/2
+      ap = mockAp()
+      buildAllMain(ap, evalAtMain( timeVar([3,4], u2, u2, 1, step, {addSegmentData:true}, true) ))
+      assert(['setValueAtTime', 6,0], ap.calls[0])
+      assert(['setValueAtTime', 6,2], ap.calls[1])
+      assert(['setValueAtTime', 8,3], ap.calls[2])
+      assert(['setValueAtTime', 6,5], ap.calls[3])
+      assert(['setValueAtTime', 8,7], ap.calls[4])
+      ap = mockAp()
+      buildAllMain(ap, evalAtMain( timeVar([0,1], u2, u2, 1, lin, {addSegmentData:true}, true) ))
+      assert(['setValueAtTime', 1,2], ap.calls[1])
+      assert(['linearRampToValueAtTime', 2,3], ap.calls[2])
+      assert(['setValueAtTime', 2,3], ap.calls[3])
+      assert(['linearRampToValueAtTime', 0,5], ap.calls[4])
+      sections.runStartBeat = savedStart
+    }
+
     // Incremental build: advance only builds segments whose start count is within the given audio time
     ap = mockAp()
     {

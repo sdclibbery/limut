@@ -57,6 +57,10 @@ define(function(require) {
     if (nextSegmentMapper) {
       next = nextSegmentMapper(next, e,b)
     }
+    return addSegmentData(v, segmentWrapper, next, power)
+  }
+
+  let addSegmentData = (v, segmentWrapper, next, power) => {
     next = Math.min(next, v._nextSegment||Infinity)
     power = Math.max(power, v._segmentPower||0)
     if (typeof v === 'object' && !(v instanceof AudioNode) && !Array.isArray(v)) {
@@ -376,5 +380,6 @@ define(function(require) {
 
   return {
     piecewise: piecewise,
+    addSegmentData: addSegmentData,
   }
 })

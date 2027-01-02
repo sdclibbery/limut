@@ -1802,6 +1802,51 @@ define(function(require) {
   assert({"value":0,"_nextSegment":3/4,"_segmentPower":1}, evalParamFrame(p, ev(0,0,1), 4/8))
   assert({"value":0,"_nextSegment":3/4,"_segmentPower":1}, evalParamFrame(p, ev(0,0,1), 5/8))
 
+  // Segmented random and noise follow the same values as @f, with boundaries that always move forward
+  {
+    let sections = require('section/sections')
+    let savedStart = sections.runStartBeat
+    sections.runStartBeat = 2
+    let compare = (segSrc, frameSrc) => {
+      let seg = parseExpression(segSrc), frm = parseExpression(frameSrc)
+      assert('segment', seg.interval)
+      let e2 = ev(0,0,1)
+      for (let i=0; i<80; i++) {
+        let b = i*0.13 + 0.01
+        let s = evalParamFrame(seg, e2, b)
+        assert(evalParamFrame(frm, e2, b), s.value)
+        assert(true, s._nextSegment > b)
+        if (s._segmentPower === 0) { assert(s.value, evalParamFrame(seg, e2, s._nextSegment-1e-4).value) }
+      }
+    }
+    compare('[]r1/4{seed:1}@s', '[]r1/4{seed:1}@f')
+    compare('[]r@s{seed:1}', '[]r1{seed:1}@f')
+    compare('[]r{seed:1,step:1/2}@s', '[]r1/2{seed:1}@f')
+    compare('[2:5]r1/3{seed:1}@s', '[2:5]r1/3{seed:1}@f')
+    compare('[3,5,9]r1/4{seed:1}@s', '[3,5,9]r1/4{seed:1}@f')
+    compare('[]r3/4{seed:1,per:2}@s', '[]r3/4{seed:1,per:2}@f')
+    compare('[]rx1/4{seed:1}@s', '[]rx1/4{seed:1}@f')
+    compare('[]n{seed:1}@s', '[]n{seed:1}@f')
+    compare('[2:5]n3/4{seed:7}@s', '[2:5]n3/4{seed:7}@f')
+    compare('[]n{seed:1,per:3/2}@s', '[]n{seed:1,per:3/2}@f')
+    compare('[]nx{seed:1}@s', '[]nx{seed:1}@f')
+    compare('[1,2]tx1@s', '[1,2]tx1@f')
+    compare('[1:3]tx3/4@s', '[1:3]tx3/4@f')
+    compare('[0,1]lx3/2@s', '[0,1]lx3/2@f')
+    compare('[0,1]sx1@s', '[0,1]sx1@f')
+    compare('[]lx1@s', '[]lx1@f')
+    assert(5, evalParamFrame(parseExpression('[1,2]tx1@s'), ev(0,4,1), 4.5)._nextSegment)
+    assert(3, evalParamFrame(parseExpression('[1,2]tx1@s'), ev(0,1,1), 1)._nextSegment) // Before the section start
+    sections.runStartBeat = savedStart
+
+    assert(1/4, evalParamFrame(parseExpression('[]r1/4@s'), ev(0,0,1), 0.1)._nextSegment)
+    assert(1, evalParamFrame(parseExpression('[]r@s'), ev(0,0,1), 0.1)._nextSegment)
+    assert(2, evalParamFrame(parseExpression('[]r3/4{per:2}@s'), ev(0,0,1), 1.6)._nextSegment) // per wraps part way through a hold
+    assert({"value":2,"_nextSegment":3/4,"_segmentPower":1}, evalParamFrame(parseExpression('[4]r1/4@s*[1,0]e@s'), ev(0,0,1), 0.5))
+    assert('frame', parseExpression('[[0,1]l@f,2]r1@s').interval)
+    assert('frame', parseExpression('[[0,1]l@f:2]n1@s').interval)
+  }
+
   p = parseExpression("[[1:!,0]e1@s,1+[1:!,0]e1@s]e1@s")
   assert({"value":1,"_nextSegment":1,"_segmentPower":2}, evalParamFrame(p, ev(0,0,1), 0))
   assert({"value":0.5183156388887342,"_nextSegment":1,"_segmentPower":2}, evalParamFrame(p, ev(0,0,1), 1/2))

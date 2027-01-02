@@ -3,7 +3,7 @@ define(function(require) {
   let evalOperator = require('expression/eval-operator')
   let param = require('player/default-param')
   let randFunction = require('functions/rand')
-  let {piecewise} = require('expression/eval-piecewise')
+  let {piecewise,addSegmentData} = require('expression/eval-piecewise')
   let {units} = require('units')
   let sections = require('section/sections')
 
@@ -62,7 +62,7 @@ define(function(require) {
   let simpleNoise = (vs, period, sectionRelative) => {
     let seed = Math.random()*10000
     let bt = beatFn(sectionRelative)
-    return (e,b, evalRecurse, modifiers) => {
+    let noise = (e,b, evalRecurse, modifiers) => {
       if (modifiers && modifiers.seed !== undefined) {
         seed = units(modifiers.seed, 'b')
       }
@@ -79,6 +79,40 @@ define(function(require) {
         result = lerpValue(result, lo, hi)
       }
       return result
+    }
+    noise.nextBoundary = (b) => { // The curve has a join at each integer of either bnoise argument
+      let value = bt(b) + seed
+      let nextJoin = (size) => (Math.floor(value/size + 1e-9) + 1)*size
+      let next = Math.min(nextJoin(period), nextJoin(period/2.3))
+      return next - seed + (sectionRelative ? sections.runStartBeat : 0)
+    }
+    return noise
+  }
+
+  // Adds @s segment data to a random or noise. The time modifiers stay on `inner` so that the beat
+  // here is the real one, which is what the segment scheduler needs.
+  let segmented = (inner, modifiers) => {
+    let segmentWrapper = {}
+    let evalBeats = (v, e,b,er) => {
+      if (v === undefined) { return undefined }
+      let beats = units(er(v, e,b), 'b')
+      return beats > 0 ? beats : undefined
+    }
+    return (e,b,er) => {
+      let v = er(inner, e,b)
+      let per = modifiers && evalBeats(modifiers.per, e,b,er)
+      let step = modifiers && evalBeats(modifiers.step, e,b,er)
+      let modBeat = per ? b%per : b
+      let next, power
+      if (step) {
+        next = (Math.floor(modBeat/step + 1e-9) + 1)*step
+        power = 0
+      } else {
+        next = inner.nextBoundary(modBeat)
+        power = 3
+      }
+      if (per) { next = Math.min(next, per) }
+      return addSegmentData(v, segmentWrapper, next + (b - modBeat), power)
     }
   }
 
@@ -231,5 +265,6 @@ define(function(require) {
     parseRandom: parseRandom,
     parseRangedRandom: parseRangedRandom,
     simpleNoise: simpleNoise,
+    segmented: segmented,
   }
 })

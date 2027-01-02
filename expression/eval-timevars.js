@@ -15,10 +15,16 @@ define(function(require) {
   // draw clock) doesn't wrap the piecewise index onto the last list element.
   let timeFn = (sectionRelative) => sectionRelative ? (e,b) => Math.max(0, b - sections.runStartBeat) : (e,b) => b
 
+  // Segment boundaries come out in section time, but the segment scheduler needs absolute beats
+  let sectionOptions = (options, sectionRelative) => sectionRelative
+    ? Object.assign({}, options, {nextSegmentMapper: (v) => v + sections.runStartBeat})
+    : options
+
   let rangeTimeVar = (vs, ds, options, sectionRelative) => {
     let lo = vs[0] || 0
     let hi = vs[1] || lo+1
     let time = timeFn(sectionRelative)
+    options = sectionOptions(options, sectionRelative)
     let builtLo, builtHi, built
     let result = (e,b,evalRecurse) => {
       let elo = evalRecurse(lo, e,b)
@@ -40,6 +46,7 @@ define(function(require) {
 
   let timeVar = (vs, is, ss, ds, defaultI, options, sectionRelative) => {
     let time = timeFn(sectionRelative)
+    options = sectionOptions(options, sectionRelative)
     if (!Array.isArray(ds)) { ds = [ds] }
     if (vs.length === 0) { return piecewise([0,1], [defaultI,defaultI], [ds[0],ds[1]||ds[0]], time, options) }
     is = is.map(i => i || defaultI)

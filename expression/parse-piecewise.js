@@ -2,7 +2,7 @@
 define(function(require) {
   let eatWhitespace = require('expression/eat-whitespace')
   let {hoistInterval,parseInterval,setInterval} = require('expression/intervals')
-  let {parseRandom, parseRangedRandom, simpleNoise} = require('expression/eval-randoms')
+  let {parseRandom, parseRangedRandom, simpleNoise, segmented} = require('expression/eval-randoms')
   let {timeVar, rangeTimeVar, eventTimeVar} = require('expression/eval-timevars')
   let addModifiers = require('expression/time-modifiers').addModifiers
   let parseMap = require('expression/parse-map')
@@ -300,6 +300,8 @@ define(function(require) {
       hold = parseUnits(hold, state)
       let interval = parseInterval(state)
       let modifiers = parseMap(state)
+      interval = interval || parseInterval(state) || hoistInterval('event', vs, modifiers)
+      if (interval === 'segment' && hold === undefined && !(modifiers && modifiers.step !== undefined)) { hold = 1 } // Segments need a length
       if (hold !== undefined) {
         if (modifiers === undefined) { modifiers = {} }
         modifiers.step = hold
@@ -312,7 +314,10 @@ define(function(require) {
         result = parseRandom(vs, is, ss, sectionRelative)
       }
       result = addModifiers(result, modifiers)
-      interval = interval || parseInterval(state) || hoistInterval('event', vs, modifiers)
+      if (interval === 'segment') {
+        result = segmented(result, modifiers)
+        interval = frameIfNestedFrame(interval, true, vs)
+      }
       setInterval(result, interval)
     } else if (state.str.charAt(state.idx).toLowerCase() == 'n') { // simple noise
       state.idx += 1
@@ -324,6 +329,10 @@ define(function(require) {
       let modifiers = parseMap(state)
       result = addModifiers(simpleNoise(vs, period, sectionRelative), modifiers)
       interval = interval || parseInterval(state) || hoistInterval('frame', modifiers)
+      if (interval === 'segment') {
+        result = segmented(result, modifiers)
+        interval = frameIfNestedFrame(interval, true, vs)
+      }
       setInterval(result, interval)
     } else { // Piecewise as a function not an expression
       let interval = parseInterval(state)
